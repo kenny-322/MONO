@@ -1,7 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/mono_widget"
-    android:previewLayout="@layout/mono_widget"
+    android:previewLayout="@layout/mono_widget_preview"
     android:configure="io.github.kenny322.mono.MainActivity"
     android:widgetFeatures="reconfigurable|configuration_optional"
     android:minWidth="220dp"

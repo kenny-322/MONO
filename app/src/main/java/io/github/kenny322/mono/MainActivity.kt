@@ -17,9 +17,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -41,6 +43,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         setContent {
+            val scope = rememberCoroutineScope()
             var settings by remember { mutableStateOf(settingsStore.read()) }
             var section by rememberSaveable { mutableStateOf(StudioSection.CATALOG) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -93,8 +96,8 @@ class MainActivity : ComponentActivity() {
                     else SystemBarStyle.dark(Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            LaunchedEffect(currentEditor?.kind, settings.city, weatherRequest) {
-                if (currentEditor?.kind == WidgetKind.WEATHER) {
+            LaunchedEffect(currentEditor?.hasWeather, settings.city, weatherRequest) {
+                if (currentEditor?.hasWeather == true) {
                     withContext(Dispatchers.IO) { WeatherStore(applicationContext).refresh(settings.city, force = weatherRequest > 0) }
                     previewRevision++
                     refreshStudioWidgets(applicationContext)
@@ -171,6 +174,15 @@ class MainActivity : ComponentActivity() {
                         records, openRecord, { openRecord(recordStore.add(it)) },
                         onNew = { editorState = store.resolve(it).serialize() },
                         onOpen = { id -> editingId = id; editorState = store.widget(id).serialize() },
+                        onRemoveWidget = { id ->
+                            scope.launch {
+                                val removed = withContext(Dispatchers.IO) { removeInstalledWidget(applicationContext, id) }
+                                refreshWidgets()
+                                val message = if (removed) "Виджет удалён"
+                                    else "На рабочем столе удерживай виджет и выбери «Удалить»."
+                                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                            }
+                        },
                         onRemovePreset = { key -> store.removePreset(key); revision++ }
                     )
                 }

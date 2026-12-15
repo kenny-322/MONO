@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -135,8 +136,9 @@ internal fun StudioHome(
     section: StudioSection, setSection: (StudioSection) -> Unit, light: Boolean, toggleTheme: () -> Unit,
     settings: () -> Unit, installed: List<Pair<Int, WidgetStyle>>, presets: List<Pair<String, WidgetStyle>>,
     records: List<StudioRecord>, showRecord: (StudioRecord) -> Unit, createRecord: (WidgetKind) -> Unit,
-    onNew: (WidgetStyle) -> Unit, onOpen: (Int) -> Unit, onRemovePreset: (String) -> Unit
+    onNew: (WidgetStyle) -> Unit, onOpen: (Int) -> Unit, onRemoveWidget: (Int) -> Unit, onRemovePreset: (String) -> Unit
 ) {
+    var removeCandidate by rememberSaveable { mutableStateOf<Int?>(null) }
     var reveal by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { reveal = true }
     val entrance by animateFloatAsState(if (reveal) 1f else 0f, tween(220), label = "Появление студии")
@@ -197,10 +199,19 @@ internal fun StudioHome(
                         TextButton(onClick = { setSection(StudioSection.CATALOG) }) { Text("Выбрать шаблон") }
                     }
                     installed.forEach { (id, style) ->
-                        GlassPanel(onClick = { onOpen(id) }) {
-                            Text(style.kind.title, fontWeight = FontWeight.SemiBold)
-                            Text("${style.kind.title} · ${style.backdrop.title}",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        GlassPanel {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onOpen(id) }
+                                    .padding(vertical = 8.dp)) {
+                                    Text(style.kind.title, fontWeight = FontWeight.SemiBold)
+                                    val background = style.photo?.let { key ->
+                                        StudioPhoto.entries.find { it.key == key }?.title ?: "Фото из галереи"
+                                    } ?: style.backdrop.title
+                                    Text("${style.format.title} · $background",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = { removeCandidate = id }) { Text("Удалить") }
+                            }
                         }
                     }
                 }
@@ -208,6 +219,19 @@ internal fun StudioHome(
             }
         }
     }
+    val candidate = installed.firstOrNull { it.first == removeCandidate }
+    if (candidate != null) {
+        AlertDialog(
+            onDismissRequest = { removeCandidate = null },
+            title = { Text("Удалить виджет с рабочего стола?") },
+            text = { Text("Виджет «${candidate.second.kind.title}» будет удалён. Заметки и списки в разделе «Записи» сохранятся.") },
+            confirmButton = {
+                TextButton(onClick = { removeCandidate = null; onRemoveWidget(candidate.first) }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { removeCandidate = null }) { Text("Отмена") } }
+        )
+    }
+
 }
 
 @Composable

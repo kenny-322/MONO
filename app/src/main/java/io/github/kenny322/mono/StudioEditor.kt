@@ -196,14 +196,14 @@ internal fun StudioEditor(
                 Text("Размер установленного виджета меняется на рабочем столе. Здесь можно примерить разные размеры.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (style.kind == WidgetKind.WEATHER) {
+            QuickContent(style, records, change)
+            if (style.hasWeather) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(settings.city.name, Modifier.weight(1f))
                     TextButton(onClick = chooseCity) { Text("Город") }
                     TextButton(onClick = refreshWeather) { Text("Обновить") }
                 }
             }
-            QuickContent(style, records, change)
             QuickBackground(style, importing, change) {
                 primaryChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
@@ -268,6 +268,7 @@ private fun QuickContent(style: WidgetStyle, records: List<StudioRecord>, change
                 SettingCheck("Дата", style.calendar) {
                     if (style.kind == WidgetKind.BOARD || it || style.clock) change(style.copy(calendar = it))
                 }
+                SettingCheck("Погода", style.clockWeather) { change(style.copy(clockWeather = it)) }
             }
             else -> Unit
         }
@@ -395,7 +396,10 @@ private fun Appearance(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
             ChoiceRow(WidgetFont.entries, style.font, WidgetFont::title) { change(style.copy(font = it)) }
             ChoiceRow(WidgetAlign.entries, style.align, WidgetAlign::title) { change(style.copy(align = it)) }
             if (style.clock && style.kind in listOf(WidgetKind.CLOCK, WidgetKind.BOARD)) {
-                SettingSlider("Размер часов", style.size, 24..76, " sp") { change(style.copy(size = it)) }
+                SettingCheck("Часы на всю ширину", style.autoClockSize) { change(style.copy(autoClockSize = it)) }
+                if (!style.autoClockSize) {
+                    SettingSlider("Размер часов", style.size, 24..100, " sp") { change(style.copy(size = it)) }
+                }
             }
             SettingSlider("Размер текста", style.bodySize, 10..23, " sp") { change(style.copy(bodySize = it)) }
         }

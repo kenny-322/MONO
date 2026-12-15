@@ -1,6 +1,7 @@
 package io.github.kenny322.mono
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
@@ -31,7 +32,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import java.text.DateFormatSymbols
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.UUID
@@ -41,7 +47,7 @@ import kotlin.math.roundToInt
 
 open class MonoWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+        if (intent.action in setOf(Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) {
             enqueue(goAsync()) {
                 refreshVisibleWidgets(context)
                 scheduleRefresh(context)
@@ -122,16 +128,43 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Work
         val context = applicationContext
         val settings = SettingsStore(context).read()
         val store = StyleStore(context)
-        val widgets = allWidgetIds(context).map { id -> id to store.widget(id) }
-        if (settings.background && widgets.any { it.second.kind == WidgetKind.WEATHER }) {
+        if (settings.background && allWidgetIds(context).any { store.widget(it).hasWeather }) {
             WeatherStore(context).refresh(settings.city)
         }
-        val manager = AppWidgetManager.getInstance(context)
-        widgets.filter { (_, style) -> needsRefresh(style) }.forEach { (id, style) ->
-            updateWidget(context, manager, id, style)
-        }
+        widgetExecutor.submit { refreshWidgets(context, ::needsRefresh) }.get()
         return Result.success()
     }
+}
+
+class WidgetDateWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
+    override fun doWork(): Result {
+        if (System.currentTimeMillis() < inputData.getLong("midnight", 0L)) return Result.retry()
+        widgetExecutor.submit {
+            refreshWidgets(applicationContext) { it.showsDate }
+            scheduleDateRefresh(applicationContext)
+        }.get()
+        return Result.success()
+    }
+}
+
+private const val DATE_WORK_TAG = "mono_widget_date"
+
+private fun scheduleDateRefresh(context: Context) {
+    val store = StyleStore(context)
+    val work = WorkManager.getInstance(context)
+    if (allWidgetIds(context).none { store.widget(it).showsDate }) {
+        work.cancelAllWorkByTag(DATE_WORK_TAG)
+        return
+    }
+
+    val now = ZonedDateTime.now()
+    val next = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+    val delay = Duration.between(now, next).toMillis().coerceAtLeast(1L)
+    val request = OneTimeWorkRequestBuilder<WidgetDateWorker>()
+        .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+        .setInputData(workDataOf("midnight" to next.toInstant().toEpochMilli()))
+        .addTag(DATE_WORK_TAG).build()
+    work.enqueueUniqueWork("${DATE_WORK_TAG}_${next.toEpochSecond()}", ExistingWorkPolicy.KEEP, request)
 }
 
 private const val REFRESH_WORK = "mono_widget_refresh"
@@ -149,9 +182,10 @@ private fun enqueue(result: BroadcastReceiver.PendingResult?, callback: () -> Un
 }
 
 private fun needsRefresh(style: WidgetStyle) = style.battery || style.monthGrid ||
-    (style.photoEnabled && style.photos.size > 1) || style.kind == WidgetKind.WEATHER
+    (style.photoEnabled && style.photos.size > 1) || style.hasWeather
 
 private fun scheduleRefresh(context: Context) {
+    scheduleDateRefresh(context)
     val settings = SettingsStore(context).read()
     val work = WorkManager.getInstance(context)
     val store = StyleStore(context)
@@ -172,10 +206,15 @@ internal fun requestWeatherRefresh(context: Context) {
     WorkManager.getInstance(context).enqueueUniqueWork("mono_weather_now", ExistingWorkPolicy.REPLACE, request)
 }
 
-private fun refreshVisibleWidgets(context: Context) {
+private fun refreshVisibleWidgets(context: Context) = refreshWidgets(context) { true }
+
+private fun refreshWidgets(context: Context, include: (WidgetStyle) -> Boolean) {
     val store = StyleStore(context)
     val manager = AppWidgetManager.getInstance(context)
-    allWidgetIds(context).forEach { id -> updateWidget(context, manager, id, store.widget(id)) }
+    allWidgetIds(context).forEach { id ->
+        val style = store.widget(id)
+        if (include(style)) updateWidget(context, manager, id, style)
+    }
 }
 
 internal fun refreshStudioWidgets(context: Context) {
@@ -188,7 +227,7 @@ internal fun refreshStudioWidgets(context: Context) {
 internal fun applyWidgetStyle(context: Context, id: Int, style: WidgetStyle) {
     // Commit the new style before putting the configuration result into the launcher.
     StyleStore(context).saveWidget(id, style)
-    if (style.kind == WidgetKind.WEATHER && SettingsStore(context).read().background) requestWeatherRefresh(context)
+    if (style.hasWeather && SettingsStore(context).read().background) requestWeatherRefresh(context)
     enqueue(null) {
         val current = StyleStore(context).widget(id)
         updateWidget(context, AppWidgetManager.getInstance(context), id, current)
@@ -198,9 +237,24 @@ internal fun applyWidgetStyle(context: Context, id: Int, style: WidgetStyle) {
 
 private fun saveAndRefresh(context: Context, id: Int, style: WidgetStyle) {
     StyleStore(context).saveWidget(id, style)
-    if (style.kind == WidgetKind.WEATHER && SettingsStore(context).read().background) requestWeatherRefresh(context)
+    if (style.hasWeather && SettingsStore(context).read().background) requestWeatherRefresh(context)
     updateWidget(context, AppWidgetManager.getInstance(context), id, style)
     scheduleRefresh(context)
+}
+
+internal fun removeInstalledWidget(context: Context, id: Int): Boolean {
+    if (providerFormat(context, id) == null) return id !in allWidgetIds(context)
+    // The Android widget service accepts deletion for IDs owned by this provider.
+    // Recheck the binding since vendor launchers can implement removal differently.
+    val removed = runCatching {
+        AppWidgetHost(context, 0).deleteAppWidgetId(id)
+        id !in allWidgetIds(context)
+    }.getOrDefault(false)
+    if (removed) enqueue(null) {
+        StyleStore(context).remove(id)
+        scheduleRefresh(context)
+    }
+    return removed
 }
 
 internal fun requestWidgetPin(context: Context, style: WidgetStyle): Boolean {
@@ -247,9 +301,12 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
     val caption = if (settings.photoCaption && shownPhoto != null) {
         listOfNotNull(PhotoFiles(context).date(shownPhoto), style.photoPlace.takeIf(String::isNotBlank)).joinToString(" · ")
     } else ""
-    val weather = if (style.kind == WidgetKind.WEATHER) WeatherStore(context).cached(settings.city) else null
-    val withClock = style.clock && style.kind in setOf(WidgetKind.CLOCK, WidgetKind.BOARD)
-    val withDate = style.calendar && style.kind in setOf(WidgetKind.CLOCK, WidgetKind.CALENDAR, WidgetKind.BOARD)
+    val weather = if (style.hasWeather) WeatherStore(context).cached(settings.city) else null
+    val withClock = style.clock && style.kind in clockKinds
+    val withDate = style.showsDate
+    val compactWeather = style.clockWeather && style.kind in clockKinds
+    val weatherSide = compactWeather && (withClock || withDate) && width >= 225
+    val weatherBelow = compactWeather && !weatherSide
     val withContent = style.kind != WidgetKind.PHOTO
     val battery = if (withContent && style.battery && width >= 180 && height >= 90) batteryPercent(context) else null
     val isPlan = style.kind == WidgetKind.PLAN || style.kind == WidgetKind.BOARD
@@ -260,15 +317,23 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
         else -> ""
     }
     val gravity = if (style.align == WidgetAlign.CENTER) Gravity.CENTER else Gravity.START
-    val headerWidth = width - if (battery == null) 28 else 85
     val use24h = when (settings.clock) {
         ClockFormat.SYSTEM -> android.text.format.DateFormat.is24HourFormat(context)
         ClockFormat.H12 -> false
         ClockFormat.H24 -> true
     }
-    val clockLimit = minOf((headerWidth / if (use24h) 2.8f else 4.1f).toInt(), height / 2).coerceAtLeast(18)
-    val timeSize = minOf(style.size, clockLimit)
     val dateSize = if (withClock) minOf(style.bodySize, 17) else style.bodySize
+    val rightInset = when {
+        weatherSide -> 90
+        battery != null -> 58
+        else -> 0
+    }
+    val clockWidth = width - 28 - rightInset
+    val weatherBelowHeight = if (weatherBelow) 25 else 0
+    val spareHeight = height - 12 - (if (withDate) dateSize * 2 + 5 else 0) - weatherBelowHeight -
+        (if (withMonth) 110 else 0) - (if (withProgress) 21 else 0) -
+        (if (style.kind == WidgetKind.BOARD && (style.tasks.isNotEmpty() || style.note.isNotBlank())) 25 else 0)
+    val timeSize = if (withClock) clockSize(context, style, use24h, clockWidth, spareHeight) else 42
     return RemoteViews(context.packageName, R.layout.mono_widget).apply {
         show(R.id.glass, surface != null)
         if (surface != null) setImageViewBitmap(R.id.glass, surface)
@@ -277,23 +342,33 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
         if (caption.isNotBlank()) text(R.id.photo_caption, caption, 0xFFF2F2F4.toInt(), 11, Gravity.START, style.font)
         show(R.id.heading, heading.isNotBlank())
         text(R.id.heading, heading, style.ink, minOf(style.bodySize + 2, 22), gravity, style.font)
-        show(R.id.clock, withClock)
-        text(R.id.clock, null, style.ink, timeSize, gravity)
-        val timePattern12 = if (settings.clock == ClockFormat.H24) "HH:mm" else "h:mm a"
-        val timePattern24 = if (settings.clock == ClockFormat.H12) "h:mm a" else "HH:mm"
-        setCharSequence(R.id.clock, "setFormat12Hour", inFont(timePattern12, style.font))
-        setCharSequence(R.id.clock, "setFormat24Hour", inFont(timePattern24, style.font))
-        show(R.id.calendar, withDate)
-        text(R.id.calendar, null, style.ink, dateSize, gravity)
-        setCharSequence(R.id.calendar, "setFormat12Hour", inFont("EEEE, d MMMM", style.font))
-        setCharSequence(R.id.calendar, "setFormat24Hour", inFont("EEEE, d MMMM", style.font))
+        removeAllViews(R.id.clock_slot)
+        show(R.id.clock_slot, withClock || withDate)
+        if (withClock || withDate) {
+            addView(R.id.clock_slot, clockViews(context, style, withClock, withDate, timeSize, dateSize, gravity, settings.clock))
+        }
+        removeAllViews(R.id.clock_weather_side)
+        removeAllViews(R.id.clock_weather_below)
+        show(R.id.clock_weather_side, weatherSide)
+        show(R.id.clock_weather_below, weatherBelow)
+        val density = context.resources.displayMetrics.density
+        val batteryInset = if (battery == null) 0 else (16 * density).roundToInt()
+        setViewPadding(R.id.clock_weather_side, (7 * density).roundToInt(), batteryInset, 0, 0)
+        if (weatherSide) {
+            addView(R.id.clock_weather_side, compactWeatherViews(context, weather, style, settings.fahrenheit, height >= 90))
+        } else if (weatherBelow) {
+            val row = if (weather != null) weatherRow(context, temperature(weather.temperature, settings.fahrenheit),
+                weatherSign(weather.code), "", style.copy(bodySize = minOf(style.bodySize, 14)))
+            else line(context, "Погода недоступна", style, gravity, 1)
+            addView(R.id.clock_weather_below, row)
+        }
         show(R.id.battery, battery != null)
         if (battery != null) {
             text(R.id.battery, "$battery%", style.ink, 12, Gravity.START)
             setContentDescription(R.id.battery, "Заряд $battery процентов")
-            val inset = (58 * context.resources.displayMetrics.density).toInt()
-            setViewPadding(R.id.header, 0, 0, inset, 0)
         }
+        val headerInset = if (battery != null && !weatherSide) (58 * density).roundToInt() else 0
+        setViewPadding(R.id.header, 0, 0, headerInset, 0)
 
         show(R.id.month, withMonth)
         if (withMonth) {
@@ -307,7 +382,7 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
         }
 
         removeAllViews(R.id.body)
-        var freeHeight = height - 14 - (if (withClock) timeSize + 4 else 0) -
+        var freeHeight = height - 14 - weatherBelowHeight - (if (withClock) timeSize + 4 else 0) -
             (if (withDate) dateSize * 2 + 4 else 0) - (if (heading.isNotBlank()) 25 else 0) -
             (if (withProgress) 21 else 0) - (if (withMonth) 110 else 0)
         val rowHeight = style.bodySize + 7
@@ -369,6 +444,62 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
             ))
         }
     }
+}
+
+private fun clockSize(context: Context, style: WidgetStyle, use24h: Boolean, width: Int, height: Int): Int {
+    val locale = context.resources.configuration.locales[0]
+    val samples = if (use24h) listOf("88:88") else DateFormatSymbols.getInstance(locale).amPmStrings.map { "88:88 $it" }
+    val paint = Paint().apply {
+        typeface = Typeface.create(style.font.family ?: "sans-serif-light", Typeface.NORMAL)
+        textSize = 100f
+    }
+    val textRatio = (samples.maxOf(paint::measureText) / 100f).coerceAtLeast(1f)
+    val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
+    val widthFit = width / (textRatio * fontScale)
+    val heightFit = height / (1.12f * fontScale)
+    val maximum = minOf(widthFit, heightFit).toInt().coerceIn(18, 100)
+    return if (style.autoClockSize) maximum else minOf(style.size, maximum)
+}
+
+private fun clockViews(
+    context: Context, style: WidgetStyle, clock: Boolean, date: Boolean, timeSize: Int, dateSize: Int,
+    gravity: Int, timeFormat: ClockFormat
+): RemoteViews {
+    val layout = when (style.font) {
+        WidgetFont.SYSTEM -> R.layout.widget_clock_system
+        WidgetFont.SANS -> R.layout.widget_clock_sans
+        WidgetFont.SERIF -> R.layout.widget_clock_serif
+        WidgetFont.MONO -> R.layout.widget_clock_mono
+        WidgetFont.CONDENSED -> R.layout.widget_clock_condensed
+    }
+    return RemoteViews(context.packageName, layout).apply {
+        show(R.id.clock, clock)
+        if (clock) {
+            text(R.id.clock, null, style.ink, timeSize, gravity)
+            setCharSequence(R.id.clock, "setFormat12Hour", if (timeFormat == ClockFormat.H24) "HH:mm" else "h:mm a")
+            setCharSequence(R.id.clock, "setFormat24Hour", if (timeFormat == ClockFormat.H12) "h:mm a" else "HH:mm")
+        }
+        show(R.id.calendar, date)
+        if (date) {
+            val locale = context.resources.configuration.locales[0]
+            val formatted = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale))
+            text(R.id.calendar, formatted, style.ink, dateSize, gravity)
+        }
+    }
+}
+
+private fun compactWeatherViews(context: Context, weather: WeatherReport?, style: WidgetStyle,
+    fahrenheit: Boolean, showCondition: Boolean
+) = RemoteViews(context.packageName, R.layout.widget_clock_weather).apply {
+    val sign = weather?.let { weatherSign(it.code) }
+    show(R.id.clock_weather_icon, sign != null)
+    if (sign != null) setImageViewResource(R.id.clock_weather_icon, sign.icon)
+    val value = weather?.let { temperature(it.temperature, fahrenheit) }
+    show(R.id.clock_weather_degrees, value != null)
+    if (value != null) text(R.id.clock_weather_degrees, value, style.ink, 23, Gravity.END, style.font)
+    val condition = sign?.caption ?: "Погода недоступна"
+    show(R.id.clock_weather_condition, showCondition || sign == null)
+    text(R.id.clock_weather_condition, condition, style.ink, 11, Gravity.END, style.font)
 }
 
 private fun RemoteViews.show(id: Int, visible: Boolean) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)

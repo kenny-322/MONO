@@ -58,10 +58,12 @@ internal data class WidgetStyle(
     val backdrop: Backdrop = Backdrop.GLASS,
     val opacity: Int = 68,
     val radius: Int = 26,
-    val size: Int = 42,
+    val size: Int = 60,
+    val autoClockSize: Boolean = true,
     val bodySize: Int = 15,
     val clock: Boolean = true,
     val calendar: Boolean = true,
+    val clockWeather: Boolean = false,
     val monthGrid: Boolean = false,
     val ink: Int = Color.rgb(246, 246, 250),
     val background: Int = Color.rgb(50, 52, 61),
@@ -86,6 +88,8 @@ internal data class WidgetStyle(
 ) {
     val displayTitle get() = if (kind == WidgetKind.PLAN && title == "План на сегодня") kind.title
         else title.ifBlank { kind.title }
+    val showsDate get() = calendar && kind in dateKinds
+    val hasWeather get() = kind == WidgetKind.WEATHER || (clockWeather && kind in clockKinds)
     val photo get() = if (photoEnabled) photos.firstOrNull() else null
 
     fun withMainPhoto(key: String): WidgetStyle {
@@ -109,8 +113,8 @@ internal data class WidgetStyle(
 
     fun serialize(): String = JSONObject()
         .put("kind", kind.name).put("backdrop", backdrop.name)
-        .put("opacity", opacity).put("radius", radius).put("size", size).put("bodySize", bodySize)
-        .put("clock", clock).put("calendar", calendar).put("monthGrid", monthGrid)
+        .put("opacity", opacity).put("radius", radius).put("size", size).put("autoClockSize", autoClockSize).put("bodySize", bodySize)
+        .put("clock", clock).put("calendar", calendar).put("clockWeather", clockWeather).put("monthGrid", monthGrid)
         .put("inkColor", ink).put("background", background).put("saturation", saturation)
         .put("brightness", brightness).put("border", border).put("battery", battery)
         .put("progress", progress).put("align", align.name).put("format", format.name)
@@ -144,10 +148,12 @@ internal data class WidgetStyle(
                 backdrop = json.enum("backdrop", if (json.optBoolean("glass", true)) Backdrop.GLASS else Backdrop.CLEAR),
                 opacity = json.optInt("opacity", base.opacity).coerceIn(0, 100),
                 radius = json.optInt("radius", base.radius).coerceIn(0, 42),
-                size = json.optInt("size", base.size).coerceIn(24, 76),
+                size = json.optInt("size", base.size).coerceIn(24, 100),
+                autoClockSize = json.optBoolean("autoClockSize", !json.has("size") || json.optInt("size") == 42),
                 bodySize = json.optInt("bodySize", base.bodySize).coerceIn(10, 23),
                 clock = json.optBoolean("clock", base.clock),
                 calendar = json.optBoolean("calendar", base.calendar),
+                clockWeather = json.optBoolean("clockWeather", base.clockWeather),
                 monthGrid = json.optBoolean("monthGrid", base.monthGrid),
                 ink = json.optInt("inkColor", oldInk),
                 background = json.optInt("background", base.background),
@@ -181,6 +187,9 @@ internal data class WidgetStyle(
         }
     }
 }
+
+internal val clockKinds = setOf(WidgetKind.CLOCK, WidgetKind.BOARD)
+private val dateKinds = clockKinds + WidgetKind.CALENDAR
 
 private inline fun <reified T : Enum<T>> JSONObject.enum(key: String, fallback: T): T =
     enumValues<T>().find { it.name == optString(key) } ?: fallback
