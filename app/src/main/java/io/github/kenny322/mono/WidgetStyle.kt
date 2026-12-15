@@ -11,9 +11,9 @@ import java.util.UUID
 internal enum class WidgetKind(val title: String, val symbol: String, val description: String) {
     CLOCK("Часы", "◷", "Время и дата"),
     PLAN("Планы", "✓", "Задачи с отметками"),
-    NOTE("Заметка", "≡", "Текст на рабочем столе"),
+    NOTE("Заметки", "≡", "Текст на рабочем столе"),
     CALENDAR("Календарь", "▦", "День недели, дата и месяц"),
-    PHOTO("Фотография", "▧", "Любимый кадр"),
+    PHOTO("Фото виджет", "▧", "Любимый кадр"),
     WEATHER("Погода", "☁", "Сейчас и на неделе"),
     BOARD("Комбинированный", "▥", "Часы, календарь и мини-модули")
 }
@@ -76,6 +76,7 @@ internal data class WidgetStyle(
     val note: String = "",
     val tasks: List<PlanItem> = emptyList(),
     val photos: List<String> = emptyList(),
+    val photoEnabled: Boolean = true,
     val photoFit: PhotoFit = PhotoFit.FILL,
     val photoShade: Int = 0,
     val photoPlace: String = "",
@@ -85,10 +86,15 @@ internal data class WidgetStyle(
 ) {
     val displayTitle get() = if (kind == WidgetKind.PLAN && title == "План на сегодня") kind.title
         else title.ifBlank { kind.title }
-    val photo get() = photos.firstOrNull()
+    val photo get() = if (photoEnabled) photos.firstOrNull() else null
+
+    fun withMainPhoto(key: String): WidgetStyle {
+        val rest = if (key in photos) photos.filterNot { it == key } else photos.drop(1)
+        return copy(photos = listOf(key) + rest, photoEnabled = true, slideshowSince = 0)
+    }
 
     fun activePhoto(interval: Int): String? {
-        if (photos.size < 2 || slideshowSince <= 0) return photo
+        if (!photoEnabled || photos.size < 2 || slideshowSince <= 0) return photo
         val elapsed = (System.currentTimeMillis() - slideshowSince).coerceAtLeast(0)
         return photos[(elapsed / (interval * 60_000L) % photos.size).toInt()]
     }
@@ -109,7 +115,7 @@ internal data class WidgetStyle(
         .put("brightness", brightness).put("border", border).put("battery", battery)
         .put("progress", progress).put("align", align.name).put("format", format.name)
         .put("title", title).put("note", note).put("photos", JSONArray(photos)).put("photoFit", photoFit.name)
-        .put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
+        .put("photoEnabled", photoEnabled).put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
         .put("font", font.name).put("recordId", recordId)
         .put("tasks", JSONArray().apply {
             tasks.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) }
@@ -164,6 +170,7 @@ internal data class WidgetStyle(
                 photos = json.optJSONArray("photos")?.let { array ->
                     (0 until minOf(array.length(), 12)).mapNotNull { i -> array.optString(i).takeIf(::isPhotoKey) }
                 } ?: listOfNotNull(json.optString("photo").takeIf(::isPhotoKey)),
+                photoEnabled = json.optBoolean("photoEnabled", true),
                 photoFit = json.enum("photoFit", base.photoFit),
                 photoShade = json.optInt("photoShade").coerceIn(0, 85),
                 photoPlace = json.optString("photoPlace").take(55),

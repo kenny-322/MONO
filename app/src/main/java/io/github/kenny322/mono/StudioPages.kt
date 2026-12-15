@@ -81,7 +81,7 @@ internal fun SettingsPage(value: StudioSettings, change: (StudioSettings) -> Uni
             TextButton(onClick = { help = true }) { Text("Как пользоваться") }
             TextButton(onClick = { openLink(context, "https://github.com/kenny-322/MONO/issues") }) { Text("Поддержка на GitHub") }
             TextButton(onClick = { openLink(context, "https://github.com/kenny-322/MONO/blob/main/PHOTO_CREDITS.md") }) {
-                Text("Источники фотографий NASA")
+                Text("Источники фотографий")
             }
             TextButton(onClick = { openLink(context, "https://open-meteo.com/") }) { Text("Данные погоды · Open-Meteo") }
         }
@@ -175,7 +175,7 @@ internal fun RecordPage(
 ) {
     val style = record.source
     var confirm by rememberSaveable { mutableStateOf(false) }
-    StudioPage(if (record.kind == WidgetKind.NOTE) "Заметка" else "Планы", light, toggleTheme, close) {
+    StudioPage(if (record.kind == WidgetKind.NOTE) "Заметки" else "Планы", light, toggleTheme, close) {
         GlassPanel {
             OutlinedTextField(style.title, { change(record.copy(source = style.copy(title = it.take(40)))) },
                 label = { Text("Название") }, modifier = Modifier.fillMaxWidth(), singleLine = true)

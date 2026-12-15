@@ -89,14 +89,25 @@ private fun fetchWeatherJson(uri: Uri): JSONObject {
     } finally { connection.disconnect() }
 }
 
-internal fun weatherLabel(code: Int): Pair<String, String> = when (code) {
-    0 -> "☀" to "Ясно"
-    1, 2 -> "⛅" to "Переменная облачность"
-    3 -> "☁" to "Облачно"
-    45, 48 -> "≋" to "Туман"
-    in 71..77, 85, 86 -> "❄" to "Снег"
-    95, 96, 99 -> "ϟ" to "Гроза"
-    else -> "☂" to "Дождь"
+internal enum class WeatherSign(val icon: Int, val caption: String) {
+    CLEAR(R.drawable.ic_weather_clear, "Ясно"),
+    PARTLY(R.drawable.ic_weather_partly, "Переменная облачность"),
+    CLOUD(R.drawable.ic_weather_cloud, "Облачно"),
+    FOG(R.drawable.ic_weather_fog, "Туман"),
+    RAIN(R.drawable.ic_weather_rain, "Дождь"),
+    SNOW(R.drawable.ic_weather_snow, "Снег"),
+    THUNDER(R.drawable.ic_weather_thunder, "Гроза")
+}
+
+internal fun weatherSign(code: Int): WeatherSign = when (code) {
+    0 -> WeatherSign.CLEAR
+    1, 2 -> WeatherSign.PARTLY
+    3 -> WeatherSign.CLOUD
+    45, 48 -> WeatherSign.FOG
+    in 71..77, 85, 86 -> WeatherSign.SNOW
+    95, 96, 99 -> WeatherSign.THUNDER
+    in 51..67, in 80..82 -> WeatherSign.RAIN
+    else -> WeatherSign.CLOUD
 }
 
 internal fun temperature(value: Double, fahrenheit: Boolean): String =

@@ -15,9 +15,32 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal enum class StudioPhoto(val key: String, val title: String, val drawable: Int) {
+    PEAKS("builtin_peaks", "Горы на закате", R.drawable.photo_peaks),
+    CLOUDS("builtin_clouds", "Облака", R.drawable.photo_clouds),
+    BLOSSOM("builtin_blossom", "Нежные розы", R.drawable.photo_blossom),
+    DAWN("builtin_dawn", "Розовый рассвет", R.drawable.photo_dawn),
+    MEADOW("builtin_meadow", "Лавандовое поле", R.drawable.photo_meadow),
+    COAST("builtin_coast", "Берег", R.drawable.photo_coast),
+    LAKE("builtin_lake", "Горное озеро", R.drawable.photo_lake),
+    MIST("builtin_mist", "Лес в тумане", R.drawable.photo_mist),
+    DEW("builtin_dew", "Роса", R.drawable.photo_dew),
+    DUNES("builtin_dunes", "Песчаные дюны", R.drawable.photo_dunes),
     RIDGE("builtin_ridge", "Горный рельеф", R.drawable.photo_himalaya),
     NIGHT("builtin_night", "Ночная орбита", R.drawable.photo_night),
-    EARTH("builtin_earth", "Восход Земли", R.drawable.photo_earthrise)
+    EARTH("builtin_earth", "Восход Земли", R.drawable.photo_earthrise);
+
+    companion object {
+        val photoWidget = entries.filterNot { it == EARTH }
+        fun backgrounds(kind: WidgetKind): List<StudioPhoto> = when (kind) {
+            WidgetKind.CLOCK -> listOf(NIGHT, DAWN, CLOUDS, MIST, DUNES)
+            WidgetKind.WEATHER -> listOf(CLOUDS, DAWN, PEAKS, COAST, MIST)
+            WidgetKind.CALENDAR -> listOf(DAWN, BLOSSOM, MEADOW, PEAKS, LAKE)
+            WidgetKind.PLAN -> listOf(MIST, DEW, LAKE, DUNES, CLOUDS)
+            WidgetKind.NOTE -> listOf(BLOSSOM, MEADOW, DEW, DAWN, LAKE)
+            WidgetKind.BOARD -> listOf(NIGHT, RIDGE, MIST, COAST, PEAKS)
+            WidgetKind.PHOTO -> photoWidget
+        }
+    }
 }
 
 internal fun isPhotoKey(key: String) = photoName.matches(key) || StudioPhoto.entries.any { it.key == key }

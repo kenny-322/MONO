@@ -40,6 +40,17 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 open class MonoWidget : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            enqueue(goAsync()) {
+                refreshVisibleWidgets(context)
+                scheduleRefresh(context)
+            }
+        } else {
+            super.onReceive(context, intent)
+        }
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         enqueue(goAsync()) {
             val store = StyleStore(context)
@@ -138,7 +149,7 @@ private fun enqueue(result: BroadcastReceiver.PendingResult?, callback: () -> Un
 }
 
 private fun needsRefresh(style: WidgetStyle) = style.battery || style.monthGrid ||
-    style.photos.size > 1 || style.kind == WidgetKind.WEATHER
+    (style.photoEnabled && style.photos.size > 1) || style.kind == WidgetKind.WEATHER
 
 private fun scheduleRefresh(context: Context) {
     val settings = SettingsStore(context).read()
@@ -231,7 +242,7 @@ private fun launcherSizes(options: Bundle): List<SizeF> =
 
 internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, height: Int, id: Int? = null): RemoteViews {
     val settings = SettingsStore(context).read()
-    val shownPhoto = if (settings.background) style.activePhoto(settings.photoInterval) else style.photo
+    val shownPhoto = if (settings.background && id != null) style.activePhoto(settings.photoInterval) else style.photo
     val surface = widgetSurface(context, width, height, style, shownPhoto)
     val caption = if (settings.photoCaption && shownPhoto != null) {
         listOfNotNull(PhotoFiles(context).date(shownPhoto), style.photoPlace.takeIf(String::isNotBlank)).joinToString(" · ")
@@ -245,9 +256,7 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
     val withProgress = withContent && style.progress && isPlan && width >= 170 && height >= 120
     val withMonth = withDate && style.monthGrid && height >= if (withClock) 220 else 145
     val heading = when (style.kind) {
-        WidgetKind.PLAN, WidgetKind.NOTE -> style.displayTitle
         WidgetKind.WEATHER -> settings.city.name
-        WidgetKind.BOARD -> if (!withClock && !withDate) style.displayTitle else ""
         else -> ""
     }
     val gravity = if (style.align == WidgetAlign.CENTER) Gravity.CENTER else Gravity.START
@@ -307,18 +316,18 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
                 val emptyText = if (id == null) "Прогноз пока недоступен" else "Открой MONO, чтобы загрузить прогноз"
                 addView(R.id.body, line(context, emptyText, style, gravity, 2))
             } else {
-                val (symbol, condition) = weatherLabel(weather.code)
+                val sign = weatherSign(weather.code)
                 val age = System.currentTimeMillis() - weather.storedAt
-                val conditionLabel = if (age > 3 * 60 * 60_000L) "$condition · кеш" else condition
-                addView(R.id.body, line(context, "${temperature(weather.temperature, settings.fahrenheit)}  $symbol",
-                    style.copy(bodySize = minOf(timeSize, 44)), gravity, 1))
+                val conditionLabel = if (age > 3 * 60 * 60_000L) "${sign.caption} · кеш" else sign.caption
+                val degreesSize = minOf(timeSize, 44)
+                addView(R.id.body, weatherRow(context, temperature(weather.temperature, settings.fahrenheit),
+                    sign, "", style.copy(bodySize = degreesSize), large = true))
                 addView(R.id.body, line(context, conditionLabel, style, gravity, 1))
                 if (height >= 160) {
-                    val count = ((freeHeight - minOf(timeSize, 44) - rowHeight) / rowHeight).coerceIn(1, 4)
+                    val count = ((freeHeight - degreesSize - rowHeight) / rowHeight).coerceIn(1, 4)
                     weather.days.take(count).forEach { day ->
-                        val label = "${day.weekday}   ${weatherLabel(day.code).first}   " +
-                            "${temperature(day.high, settings.fahrenheit)} / ${temperature(day.low, settings.fahrenheit)}"
-                        addView(R.id.body, line(context, label, style, gravity, 1))
+                        val range = "${temperature(day.high, settings.fahrenheit)} / ${temperature(day.low, settings.fahrenheit)}"
+                        addView(R.id.body, weatherRow(context, day.weekday, weatherSign(day.code), range, style))
                     }
                 }
             }
@@ -389,6 +398,22 @@ private fun line(context: Context, label: CharSequence, style: WidgetStyle, grav
 private fun batteryPercent(context: Context): Int? =
     context.getSystemService(BatteryManager::class.java)
         ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+
+private fun weatherRow(
+    context: Context, lead: String, sign: WeatherSign, tail: String, style: WidgetStyle, large: Boolean = false
+) = RemoteViews(context.packageName, R.layout.widget_weather_row).apply {
+    val gravity = if (style.align == WidgetAlign.CENTER) Gravity.CENTER else Gravity.START
+    setInt(R.id.weather_row, "setGravity", gravity or Gravity.CENTER_VERTICAL)
+    text(R.id.weather_before, lead, style.ink, style.bodySize, Gravity.START, style.font)
+    text(R.id.weather_after, tail, style.ink, style.bodySize, Gravity.START, style.font)
+    show(R.id.weather_after, tail.isNotBlank())
+    setImageViewResource(R.id.weather_icon, sign.icon)
+    if (large) {
+        setViewLayoutWidth(R.id.weather_icon, 29f, TypedValue.COMPLEX_UNIT_DIP)
+        setViewLayoutHeight(R.id.weather_icon, 29f, TypedValue.COMPLEX_UNIT_DIP)
+    }
+    setContentDescription(R.id.weather_row, listOf(lead, sign.caption, tail).filter(String::isNotBlank).joinToString(", "))
+}
 
 private fun monthBitmap(widthDp: Int, ink: Int, date: LocalDate, font: WidgetFont): Bitmap {
     val width = ((widthDp - 28) * 2).coerceIn(120, 600)
