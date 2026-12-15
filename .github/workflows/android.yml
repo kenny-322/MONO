@@ -1,0 +1,69 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONO_KEYSTORE_BASE64 }}
+          MONO_KEYSTORE_PASSWORD: ${{ secrets.MONO_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export MONO_VERSION_CODE="$GITHUB_RUN_NUMBER"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            export MONO_VERSION_NAME="${GITHUB_REF_NAME#v}"
+          fi
+          if [[ -n "$KEYSTORE_BASE64" && -n "$MONO_KEYSTORE_PASSWORD" ]]; then
+            umask 077
+            export MONO_KEYSTORE_PATH="$RUNNER_TEMP/mono-release.p12"
+            trap 'rm -f "$MONO_KEYSTORE_PATH"' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$MONO_KEYSTORE_PATH"
+            ./gradlew :app:assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk MONO.apk
+          else
+            ./gradlew :app:assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk MONO-preview.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MONO-APK
+          path: MONO*.apk
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MONO-APK
+      - name: Publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! -f MONO.apk ]]; then
+            echo "Release skipped: add the MONO signing secrets to publish tagged versions automatically."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" MONO.apk --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
