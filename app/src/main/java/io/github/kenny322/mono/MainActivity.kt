@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -26,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +48,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         val store = StyleStore(this)
         val externalId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val configuring = intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
@@ -76,12 +78,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             BackHandler(editorState != null, closeEditor)
-            MaterialTheme(colorScheme = darkColorScheme(
-                background = Color(0xFF101113), surface = Color(0xFF1B1C20),
-                surfaceVariant = Color(0xFF282A30), primary = Color(0xFFF0F1F4),
-                onPrimary = Color(0xFF17181B), onSurface = Color(0xFFF1F1F4),
-                onSurfaceVariant = Color(0xFFBBBCC5), outline = Color(0xFF64666F)
-            )) {
+            MaterialTheme(colorScheme = studioColors) {
                 val serialized = editorState
                 if (serialized == null) {
                     StudioHome(
@@ -145,10 +142,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal val studioBackground = Brush.verticalGradient(
-    listOf(Color(0xFF24262C), Color(0xFF17181C), Color(0xFF101113))
-)
-
 @Composable
 private fun StudioHome(
     installed: List<Pair<Int, WidgetStyle>>,
@@ -163,7 +156,11 @@ private fun StudioHome(
     LaunchedEffect(Unit) { reveal = true }
     val entrance by animateFloatAsState(if (reveal) 1f else 0f, tween(240), label = "Появление студии")
 
-    Scaffold(containerColor = Color.Transparent, modifier = Modifier.background(studioBackground)) { insets ->
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.background(studioBackground)
+    ) { insets ->
         Column(
             Modifier.fillMaxSize().padding(insets).graphicsLayer {
                 alpha = entrance
@@ -182,7 +179,7 @@ private fun StudioHome(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { kind ->
                             GlassPanel(Modifier.weight(1f), onClick = { onNew(WidgetStyle.fresh(kind)) }) {
-                                Text(kind.symbol, fontSize = 27.sp, color = Color(0xFFE0E2EA))
+                                Text(kind.symbol, fontSize = 27.sp, color = MaterialTheme.colorScheme.primary)
                                 Text(kind.title, fontWeight = FontWeight.SemiBold)
                                 Text(kind.description, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -233,9 +230,7 @@ internal fun GlassPanel(
     val shape = RoundedCornerShape(22.dp)
     val action = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Column(
-        modifier.fillMaxWidth().clip(shape).background(
-            Brush.linearGradient(listOf(Color(0x26FFFFFF), Color(0x0BFFFFFF)))
-        ).then(action).padding(14.dp),
+        modifier.fillMaxWidth().clip(shape).background(studioPanel).then(action).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) { content() }
 }

@@ -93,12 +93,14 @@ internal fun StudioEditor(
     }
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.background(studioBackground),
         bottomBar = {
             Box(Modifier.fillMaxWidth().background(Color(0xEE1A1B20))
                 .navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
                 Button(
                     onClick = apply,
+                    colors = studioButtonColors(),
                     enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -217,7 +219,7 @@ private fun Contents(style: WidgetStyle, change: (WidgetStyle) -> Unit, importin
             SettingCheck("Сетка месяца на большом виджете", style.monthGrid) { change(style.copy(monthGrid = it)) }
         }
         if (style.kind == WidgetKind.PHOTO) {
-            Button(onClick = pick, enabled = !importing) {
+            Button(onClick = pick, enabled = !importing, colors = studioButtonColors()) {
                 Text(if (importing) "Открываю фото…" else if (style.photo == null) "Выбрать фото" else "Заменить фото")
             }
             ChoiceRow(PhotoFit.entries, style.photoFit, PhotoFit::title) { change(style.copy(photoFit = it)) }

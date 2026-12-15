@@ -62,7 +62,7 @@ internal fun ColorSetting(label: String, argb: Int, choose: (Int) -> Unit) {
         colors.forEach { (name, value) ->
             Box(
                 Modifier.size(37.dp).clip(CircleShape).background(Color(value))
-                    .border(if (value == argb) 3.dp else 1.dp, if (value == argb) Color(0xFFA1B7FD) else Color(0xFF6D707A), CircleShape)
+                    .border(if (value == argb) 3.dp else 1.dp, if (value == argb) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
                     .semantics { contentDescription = name }
                     .clickable(role = Role.Button) { choose(value) }
             )
