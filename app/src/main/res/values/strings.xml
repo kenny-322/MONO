@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">MONO</string>
-    <string name="widget_description">Часы и календарь MONO</string>
+    <string name="widget_description">Настраиваемый виджет MONO</string>
+    <string name="widget_small">MONO · Малый</string>
+    <string name="widget_large">MONO · Большой</string>
     <style name="Theme.Mono" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#101113</item>
         <item name="android:windowLightStatusBar">false</item>

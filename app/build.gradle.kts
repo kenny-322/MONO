@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.kenny322.mono"
         minSdk = 31
         targetSdk = 35
-        versionCode = providers.environmentVariable("MONO_VERSION_CODE").orElse("1").get().toInt()
-        versionName = providers.environmentVariable("MONO_VERSION_NAME").orElse("0.1.0").get()
+        versionCode = providers.environmentVariable("MONO_VERSION_CODE").orElse("2").get().toInt()
+        versionName = providers.environmentVariable("MONO_VERSION_NAME").orElse("0.2.0").get()
     }
 
     signingConfigs {
@@ -54,4 +54,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 }

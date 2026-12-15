@@ -18,6 +18,19 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/mono_widget" />
         </receiver>
+        <receiver android:name=".SmallMonoWidget" android:exported="false" android:label="@string/widget_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mono_widget_small" />
+        </receiver>
+        <receiver android:name=".LargeMonoWidget" android:exported="false" android:label="@string/widget_large">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mono_widget_large" />
+        </receiver>
         <receiver android:name=".PinWidgetReceiver" android:exported="false" />
+        <receiver android:name=".PlanToggleReceiver" android:exported="false" />
     </application>
 </manifest>
