@@ -14,8 +14,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-internal fun widgetSurface(context: Context, widthDp: Int, heightDp: Int, style: WidgetStyle): Bitmap? {
-    val photo = style.photo.takeIf { style.kind == WidgetKind.PHOTO }
+internal fun widgetSurface(context: Context, widthDp: Int, heightDp: Int, style: WidgetStyle, photo: String?): Bitmap? {
     if (photo == null && style.backdrop == Backdrop.CLEAR && !style.border) return null
     val metrics = context.resources.displayMetrics
     val pixelBudget = min(1_100_000f, metrics.widthPixels * metrics.heightPixels * .60f)
@@ -66,6 +65,10 @@ internal fun widgetSurface(context: Context, widthDp: Int, heightDp: Int, style:
         paint.shader = null
         paint.alpha = 255
         canvas.drawBitmap(image, null, target, paint)
+        if (style.photoShade > 0) {
+            paint.color = Color.argb((style.photoShade * 2.55f).roundToInt(), 0, 0, 0)
+            canvas.drawRect(target, paint)
+        }
         canvas.restore()
         image.recycle()
     }

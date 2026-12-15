@@ -16,12 +16,17 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
+import android.text.style.TypefaceSpan
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -88,9 +93,15 @@ class PlanToggleReceiver : BroadcastReceiver() {
             val store = StyleStore(context)
             val style = store.widget(id)
             if (style.tasks.none { it.id == itemId }) return@enqueue
-            saveAndRefresh(context, id, style.copy(tasks = style.tasks.map {
+            val updated = style.copy(tasks = style.tasks.map {
                 if (it.id == itemId) it.copy(done = !it.done) else it
-            }))
+            })
+            if (updated.recordId != null) {
+                RecordStore(context).save(StudioRecord(updated.recordId, updated.copy(recordId = null)))
+                refreshVisibleWidgets(context)
+            } else {
+                saveAndRefresh(context, id, updated)
+            }
         }
     }
 }
@@ -98,13 +109,15 @@ class PlanToggleReceiver : BroadcastReceiver() {
 class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
         val context = applicationContext
+        val settings = SettingsStore(context).read()
         val store = StyleStore(context)
+        val widgets = allWidgetIds(context).map { id -> id to store.widget(id) }
+        if (settings.background && widgets.any { it.second.kind == WidgetKind.WEATHER }) {
+            WeatherStore(context).refresh(settings.city)
+        }
         val manager = AppWidgetManager.getInstance(context)
-        allWidgetIds(context).forEach { id ->
-            val style = store.widget(id)
-            if (style.kind != WidgetKind.PHOTO && (style.battery || style.monthGrid)) {
-                updateWidget(context, manager, id, style)
-            }
+        widgets.filter { (_, style) -> needsRefresh(style) }.forEach { (id, style) ->
+            updateWidget(context, manager, id, style)
         }
         return Result.success()
     }
@@ -124,24 +137,47 @@ private fun enqueue(result: BroadcastReceiver.PendingResult?, callback: () -> Un
     }
 }
 
+private fun needsRefresh(style: WidgetStyle) = style.battery || style.monthGrid ||
+    style.photos.size > 1 || style.kind == WidgetKind.WEATHER
+
 private fun scheduleRefresh(context: Context) {
+    val settings = SettingsStore(context).read()
     val work = WorkManager.getInstance(context)
     val store = StyleStore(context)
-    val active = allWidgetIds(context).any { id ->
-        val style = store.widget(id)
-        style.kind != WidgetKind.PHOTO && (style.battery || style.monthGrid)
-    }
+    val active = settings.background && allWidgetIds(context).any { needsRefresh(store.widget(it)) }
     if (active) {
-        val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30, TimeUnit.MINUTES).build()
-        work.enqueueUniquePeriodicWork(REFRESH_WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        val period = settings.photoInterval.toLong().coerceAtMost(30L)
+        val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(period, TimeUnit.MINUTES).build()
+        work.enqueueUniquePeriodicWork(REFRESH_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     } else {
         work.cancelUniqueWork(REFRESH_WORK)
+        if (!settings.background) work.cancelUniqueWork("mono_weather_now")
+    }
+}
+
+internal fun requestWeatherRefresh(context: Context) {
+    val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+    WorkManager.getInstance(context).enqueueUniqueWork("mono_weather_now", ExistingWorkPolicy.REPLACE, request)
+}
+
+private fun refreshVisibleWidgets(context: Context) {
+    val store = StyleStore(context)
+    val manager = AppWidgetManager.getInstance(context)
+    allWidgetIds(context).forEach { id -> updateWidget(context, manager, id, store.widget(id)) }
+}
+
+internal fun refreshStudioWidgets(context: Context) {
+    enqueue(null) {
+        refreshVisibleWidgets(context)
+        scheduleRefresh(context)
     }
 }
 
 internal fun applyWidgetStyle(context: Context, id: Int, style: WidgetStyle) {
     // Commit the new style before putting the configuration result into the launcher.
     StyleStore(context).saveWidget(id, style)
+    if (style.kind == WidgetKind.WEATHER && SettingsStore(context).read().background) requestWeatherRefresh(context)
     enqueue(null) {
         val current = StyleStore(context).widget(id)
         updateWidget(context, AppWidgetManager.getInstance(context), id, current)
@@ -151,6 +187,7 @@ internal fun applyWidgetStyle(context: Context, id: Int, style: WidgetStyle) {
 
 private fun saveAndRefresh(context: Context, id: Int, style: WidgetStyle) {
     StyleStore(context).saveWidget(id, style)
+    if (style.kind == WidgetKind.WEATHER && SettingsStore(context).read().background) requestWeatherRefresh(context)
     updateWidget(context, AppWidgetManager.getInstance(context), id, style)
     scheduleRefresh(context)
 }
@@ -193,7 +230,13 @@ private fun launcherSizes(options: Bundle): List<SizeF> =
         .filter { it.width > 0 && it.height > 0 }
 
 internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, height: Int, id: Int? = null): RemoteViews {
-    val surface = widgetSurface(context, width, height, style)
+    val settings = SettingsStore(context).read()
+    val shownPhoto = if (settings.background) style.activePhoto(settings.photoInterval) else style.photo
+    val surface = widgetSurface(context, width, height, style, shownPhoto)
+    val caption = if (settings.photoCaption && shownPhoto != null) {
+        listOfNotNull(PhotoFiles(context).date(shownPhoto), style.photoPlace.takeIf(String::isNotBlank)).joinToString(" · ")
+    } else ""
+    val weather = if (style.kind == WidgetKind.WEATHER) WeatherStore(context).cached(settings.city) else null
     val withClock = style.clock && style.kind in setOf(WidgetKind.CLOCK, WidgetKind.BOARD)
     val withDate = style.calendar && style.kind in setOf(WidgetKind.CLOCK, WidgetKind.CALENDAR, WidgetKind.BOARD)
     val withContent = style.kind != WidgetKind.PHOTO
@@ -203,12 +246,17 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
     val withMonth = withDate && style.monthGrid && height >= if (withClock) 220 else 145
     val heading = when (style.kind) {
         WidgetKind.PLAN, WidgetKind.NOTE -> style.displayTitle
+        WidgetKind.WEATHER -> settings.city.name
         WidgetKind.BOARD -> if (!withClock && !withDate) style.displayTitle else ""
         else -> ""
     }
     val gravity = if (style.align == WidgetAlign.CENTER) Gravity.CENTER else Gravity.START
     val headerWidth = width - if (battery == null) 28 else 85
-    val use24h = android.text.format.DateFormat.is24HourFormat(context)
+    val use24h = when (settings.clock) {
+        ClockFormat.SYSTEM -> android.text.format.DateFormat.is24HourFormat(context)
+        ClockFormat.H12 -> false
+        ClockFormat.H24 -> true
+    }
     val clockLimit = minOf((headerWidth / if (use24h) 2.8f else 4.1f).toInt(), height / 2).coerceAtLeast(18)
     val timeSize = minOf(style.size, clockLimit)
     val dateSize = if (withClock) minOf(style.bodySize, 17) else style.bodySize
@@ -216,12 +264,20 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
         show(R.id.glass, surface != null)
         if (surface != null) setImageViewBitmap(R.id.glass, surface)
         show(R.id.content, withContent)
+        show(R.id.photo_caption, caption.isNotBlank())
+        if (caption.isNotBlank()) text(R.id.photo_caption, caption, 0xFFF2F2F4.toInt(), 11, Gravity.START, style.font)
         show(R.id.heading, heading.isNotBlank())
-        text(R.id.heading, heading, style.ink, minOf(style.bodySize + 2, 22), gravity)
+        text(R.id.heading, heading, style.ink, minOf(style.bodySize + 2, 22), gravity, style.font)
         show(R.id.clock, withClock)
         text(R.id.clock, null, style.ink, timeSize, gravity)
+        val timePattern12 = if (settings.clock == ClockFormat.H24) "HH:mm" else "h:mm a"
+        val timePattern24 = if (settings.clock == ClockFormat.H12) "h:mm a" else "HH:mm"
+        setCharSequence(R.id.clock, "setFormat12Hour", inFont(timePattern12, style.font))
+        setCharSequence(R.id.clock, "setFormat24Hour", inFont(timePattern24, style.font))
         show(R.id.calendar, withDate)
         text(R.id.calendar, null, style.ink, dateSize, gravity)
+        setCharSequence(R.id.calendar, "setFormat12Hour", inFont("EEEE, d MMMM", style.font))
+        setCharSequence(R.id.calendar, "setFormat24Hour", inFont("EEEE, d MMMM", style.font))
         show(R.id.battery, battery != null)
         if (battery != null) {
             text(R.id.battery, "$battery%", style.ink, 12, Gravity.START)
@@ -233,12 +289,12 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
         show(R.id.month, withMonth)
         if (withMonth) {
             val today = LocalDate.now()
-            setImageViewBitmap(R.id.month, monthBitmap(width, style.ink, today))
+            setImageViewBitmap(R.id.month, monthBitmap(width, style.ink, today, style.font))
             setContentDescription(R.id.month, today.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()))
         }
         show(R.id.progress, withProgress)
         if (withProgress) {
-            text(R.id.progress, "Выполнено ${style.tasks.count { it.done }} из ${style.tasks.size}", style.ink, 12, gravity)
+            text(R.id.progress, "Выполнено ${style.tasks.count { it.done }} из ${style.tasks.size}", style.ink, 12, gravity, style.font)
         }
 
         removeAllViews(R.id.body)
@@ -246,6 +302,27 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
             (if (withDate) dateSize * 2 + 4 else 0) - (if (heading.isNotBlank()) 25 else 0) -
             (if (withProgress) 21 else 0) - (if (withMonth) 110 else 0)
         val rowHeight = style.bodySize + 7
+        if (style.kind == WidgetKind.WEATHER) {
+            if (weather == null) {
+                val emptyText = if (id == null) "Прогноз пока недоступен" else "Открой MONO, чтобы загрузить прогноз"
+                addView(R.id.body, line(context, emptyText, style, gravity, 2))
+            } else {
+                val (symbol, condition) = weatherLabel(weather.code)
+                val age = System.currentTimeMillis() - weather.storedAt
+                val conditionLabel = if (age > 3 * 60 * 60_000L) "$condition · кеш" else condition
+                addView(R.id.body, line(context, "${temperature(weather.temperature, settings.fahrenheit)}  $symbol",
+                    style.copy(bodySize = minOf(timeSize, 44)), gravity, 1))
+                addView(R.id.body, line(context, conditionLabel, style, gravity, 1))
+                if (height >= 160) {
+                    val count = ((freeHeight - minOf(timeSize, 44) - rowHeight) / rowHeight).coerceIn(1, 4)
+                    weather.days.take(count).forEach { day ->
+                        val label = "${day.weekday}   ${weatherLabel(day.code).first}   " +
+                            "${temperature(day.high, settings.fahrenheit)} / ${temperature(day.low, settings.fahrenheit)}"
+                        addView(R.id.body, line(context, label, style, gravity, 1))
+                    }
+                }
+            }
+        }
         if (style.kind == WidgetKind.NOTE || (style.kind == WidgetKind.BOARD && style.note.isNotBlank() && freeHeight >= rowHeight)) {
             val lines = (freeHeight / rowHeight).coerceIn(1, if (style.kind == WidgetKind.BOARD) 2 else 10)
             val note = style.note.ifBlank { "Нажми, чтобы добавить заметку" }
@@ -287,8 +364,17 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
 
 private fun RemoteViews.show(id: Int, visible: Boolean) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
-private fun RemoteViews.text(id: Int, value: CharSequence?, ink: Int, size: Int, gravity: Int) {
-    if (value != null) setTextViewText(id, value)
+private fun inFont(text: CharSequence, font: WidgetFont): CharSequence {
+    val family = font.family ?: return text
+    return SpannableString(text).apply {
+        setSpan(TypefaceSpan(family), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+    }
+}
+
+private fun RemoteViews.text(
+    id: Int, value: CharSequence?, ink: Int, size: Int, gravity: Int, font: WidgetFont = WidgetFont.SYSTEM
+) {
+    if (value != null) setTextViewText(id, inFont(value, font))
     setTextColor(id, ink)
     setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, size.toFloat())
     setInt(id, "setGravity", gravity)
@@ -296,7 +382,7 @@ private fun RemoteViews.text(id: Int, value: CharSequence?, ink: Int, size: Int,
 
 private fun line(context: Context, label: CharSequence, style: WidgetStyle, gravity: Int, lines: Int) =
     RemoteViews(context.packageName, R.layout.widget_line).apply {
-        text(R.id.line, label, style.ink, style.bodySize, gravity)
+        text(R.id.line, label, style.ink, style.bodySize, gravity, style.font)
         setInt(R.id.line, "setMaxLines", lines)
     }
 
@@ -304,12 +390,12 @@ private fun batteryPercent(context: Context): Int? =
     context.getSystemService(BatteryManager::class.java)
         ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
 
-private fun monthBitmap(widthDp: Int, ink: Int, date: LocalDate): Bitmap {
+private fun monthBitmap(widthDp: Int, ink: Int, date: LocalDate, font: WidgetFont): Bitmap {
     val width = ((widthDp - 28) * 2).coerceIn(120, 600)
     val height = 208
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 21f; color = ink }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 21f; color = ink; typeface = Typeface.create(font.family, Typeface.NORMAL) }
     val monthStart = date.withDayOfMonth(1)
     val cell = width / 7f
     listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс").forEachIndexed { index, label ->
@@ -326,7 +412,7 @@ private fun monthBitmap(widthDp: Int, ink: Int, date: LocalDate): Bitmap {
             canvas.drawCircle(x, y - 7f, 14f, paint)
             paint.alpha = 255
         }
-        paint.typeface = if (day == date.dayOfMonth) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        paint.typeface = Typeface.create(font.family, if (day == date.dayOfMonth) Typeface.BOLD else Typeface.NORMAL)
         canvas.drawText(day.toString(), x, y, paint)
     }
     return bitmap

@@ -90,4 +90,17 @@
             android:textSize="12sp"
             android:visibility="gone" />
     </LinearLayout>
+    <TextView
+        android:id="@+id/photo_caption"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="9dp"
+        android:background="#AA1A1B1F"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="4dp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="11sp"
+        android:visibility="gone" />
 </FrameLayout>

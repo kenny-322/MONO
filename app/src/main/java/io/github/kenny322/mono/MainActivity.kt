@@ -2,6 +2,7 @@ package io.github.kenny322.mono
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -9,50 +10,27 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var installed by mutableStateOf<List<Int>>(emptyList())
+    private var revision by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
         val store = StyleStore(this)
+        val settingsStore = SettingsStore(this)
+        val recordStore = RecordStore(this)
         val externalId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val configuring = intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
         val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, externalId)
@@ -63,12 +41,34 @@ class MainActivity : ComponentActivity() {
             return
         }
         setContent {
-            var editingId by rememberSaveable { mutableStateOf(externalId) }
+            var settings by remember { mutableStateOf(settingsStore.read()) }
+            var section by rememberSaveable { mutableStateOf(StudioSection.CATALOG) }
+            var showSettings by rememberSaveable { mutableStateOf(false) }
+            var showCities by rememberSaveable { mutableStateOf(false) }
+            var editingId by rememberSaveable { mutableIntStateOf(externalId) }
             var editorState by rememberSaveable {
                 mutableStateOf(format?.let { store.widget(externalId, store.draft(it)).serialize() })
             }
-            var presets by remember { mutableStateOf(store.presets()) }
-            var revision by remember { mutableStateOf(0) }
+            var recordId by rememberSaveable { mutableStateOf<String?>(null) }
+            var recordState by rememberSaveable { mutableStateOf<String?>(null) }
+            var weatherRequest by remember { mutableIntStateOf(0) }
+            var previewRevision by remember { mutableIntStateOf(0) }
+            val presets = remember(revision) { store.presets() }
+            val records = remember(revision) { recordStore.list() }
+            val currentEditor = editorState?.let { serialized -> remember(serialized) { WidgetStyle.read(serialized) } }
+
+            fun changeSettings(value: StudioSettings) {
+                val previous = settings
+                settingsStore.save(value)
+                settings = value
+                if (previous.copy(light = value.light) != value) {
+                    refreshStudioWidgets(applicationContext)
+                    if (value.background && (value.city != previous.city || !previous.background)) {
+                        requestWeatherRefresh(applicationContext)
+                    }
+                }
+            }
+
             val closeEditor = {
                 if (externalId != AppWidgetManager.INVALID_APPWIDGET_ID) finish()
                 else {
@@ -77,50 +77,101 @@ class MainActivity : ComponentActivity() {
                     refreshWidgets()
                 }
             }
-            BackHandler(editorState != null, closeEditor)
-            MaterialTheme(colorScheme = studioColors) {
-                val serialized = editorState
-                if (serialized == null) {
-                    StudioHome(
-                        installed = installed.map { it to store.widget(it) },
-                        revision = revision,
-                        presets = presets,
-                        onNew = { editorState = it.serialize() },
-                        onOpen = { id -> editingId = id; editorState = store.widget(id).serialize() },
-                        onRemovePreset = { key -> store.removePreset(key); presets = store.presets() }
-                    )
-                } else {
-                    val style = remember(serialized) { WidgetStyle.read(serialized) }
-                    val editing = editingId != AppWidgetManager.INVALID_APPWIDGET_ID
-                    StudioEditor(
-                        style = style,
-                        editing = editing,
-                        change = { editorState = it.serialize() },
-                        close = closeEditor,
-                        savePreset = {
-                            store.addPreset(style)
-                            presets = store.presets()
-                            Toast.makeText(this, "Шаблон сохранён", Toast.LENGTH_SHORT).show()
-                        },
-                        apply = {
-                            if (editing) {
-                                applyWidgetStyle(applicationContext, editingId, style)
-                                if (configuring) setResult(RESULT_OK, result)
+            val closeRecord = { recordId = null; recordState = null }
+            val openRecord: (StudioRecord) -> Unit = {
+                recordId = it.id
+                recordState = it.source.serialize()
+            }
+            fun saveRecord(record: StudioRecord) {
+                recordStore.save(record)
+                revision++
+                refreshStudioWidgets(applicationContext)
+            }
+
+            SideEffect {
+                val bars = if (settings.light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    else SystemBarStyle.dark(Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            LaunchedEffect(currentEditor?.kind, settings.city, weatherRequest) {
+                if (currentEditor?.kind == WidgetKind.WEATHER) {
+                    withContext(Dispatchers.IO) { WeatherStore(applicationContext).refresh(settings.city, force = weatherRequest > 0) }
+                    previewRevision++
+                    refreshStudioWidgets(applicationContext)
+                }
+            }
+            BackHandler(editorState != null || recordId != null || showSettings) {
+                when {
+                    editorState != null -> closeEditor()
+                    recordId != null -> closeRecord()
+                    else -> showSettings = false
+                }
+            }
+            val toggleTheme = { changeSettings(settings.copy(light = !settings.light)) }
+            MaterialTheme(colorScheme = if (settings.light) studioLightColors else studioColors) {
+                when {
+                    showSettings -> SettingsPage(settings, ::changeSettings) { showSettings = false }
+                    currentEditor != null -> {
+                        val style = currentEditor
+                        val editing = editingId != AppWidgetManager.INVALID_APPWIDGET_ID
+                        StudioEditor(
+                            style = style, editing = editing, settings = settings, toggleTheme = toggleTheme,
+                            previewRevision = previewRevision, records = records,
+                            chooseCity = { showCities = true }, refreshWeather = { weatherRequest++ },
+                            change = { editorState = it.serialize() }, close = closeEditor,
+                            savePreset = {
+                                store.addPreset(style.copy(recordId = null))
                                 revision++
-                                closeEditor()
-                            } else {
-                                store.saveDraft(style)
-                                if (requestWidgetPin(this, style)) {
+                                Toast.makeText(this, "Шаблон сохранён", Toast.LENGTH_SHORT).show()
+                            },
+                            apply = {
+                                val ready = if (style.photos.size > 1 && style.slideshowSince == 0L) {
+                                    style.copy(slideshowSince = System.currentTimeMillis())
+                                } else style
+                                ready.recordId?.let { saveRecord(StudioRecord(it, ready.copy(recordId = null))) }
+                                if (editing) {
+                                    applyWidgetStyle(applicationContext, editingId, ready)
+                                    if (configuring) setResult(RESULT_OK, result)
                                     closeEditor()
                                 } else {
-                                    Toast.makeText(
-                                        this,
+                                    store.saveDraft(ready)
+                                    if (requestWidgetPin(this, ready)) closeEditor()
+                                    else Toast.makeText(this,
                                         "Удерживай рабочий стол, открой «Виджеты» и выбери MONO нужного размера.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
+                                        Toast.LENGTH_LONG).show()
                                 }
                             }
+                        )
+                        if (showCities) CityDialog(settings.city, { showCities = false }) {
+                            changeSettings(settings.copy(city = it))
+                            showCities = false
                         }
+                    }
+                    recordId != null -> {
+                        val record = StudioRecord(requireNotNull(recordId), WidgetStyle.read(recordState))
+                        RecordPage(record, settings.light, toggleTheme, records.any { it.id == record.id },
+                            closeRecord, openRecord,
+                            save = { saveRecord(record); closeRecord() },
+                            use = {
+                                saveRecord(record)
+                                editorState = record.merge(WidgetStyle.fresh(record.kind)).serialize()
+                                closeRecord()
+                            },
+                            delete = {
+                                recordStore.detachAndDelete(record.id)
+                                revision++
+                                refreshStudioWidgets(applicationContext)
+                                closeRecord()
+                            }
+                        )
+                    }
+                    else -> StudioHome(
+                        section, { section = it }, settings.light, toggleTheme, { showSettings = true },
+                        remember(installed, revision) { installed.map { it to store.widget(it) } }, presets,
+                        records, openRecord, { openRecord(recordStore.add(it)) },
+                        onNew = { editorState = store.resolve(it).serialize() },
+                        onOpen = { id -> editingId = id; editorState = store.widget(id).serialize() },
+                        onRemovePreset = { key -> store.removePreset(key); revision++ }
                     )
                 }
             }
@@ -139,98 +190,6 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshWidgets() {
         installed = allWidgetIds(this)
+        revision++
     }
-}
-
-@Composable
-private fun StudioHome(
-    installed: List<Pair<Int, WidgetStyle>>,
-    revision: Int,
-    presets: List<Pair<String, WidgetStyle>>,
-    onNew: (WidgetStyle) -> Unit,
-    onOpen: (Int) -> Unit,
-    onRemovePreset: (String) -> Unit
-) {
-    var library by rememberSaveable { mutableStateOf(false) }
-    var reveal by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { reveal = true }
-    val entrance by animateFloatAsState(if (reveal) 1f else 0f, tween(240), label = "Появление студии")
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.background(studioBackground)
-    ) { insets ->
-        Column(
-            Modifier.fillMaxSize().padding(insets).graphicsLayer {
-                alpha = entrance
-                translationY = (1f - entrance) * 10.dp.toPx()
-            }.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text("MONO", fontSize = 34.sp, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold)
-            Text("Студия виджетов", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!library, { library = false }, { Text("Каталог") })
-                FilterChip(library, { library = true }, { Text("Мои виджеты") })
-            }
-            if (!library) {
-                WidgetKind.entries.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { kind ->
-                            GlassPanel(Modifier.weight(1f), onClick = { onNew(WidgetStyle.fresh(kind)) }) {
-                                Text(kind.symbol, fontSize = 27.sp, color = MaterialTheme.colorScheme.primary)
-                                Text(kind.title, fontWeight = FontWeight.SemiBold)
-                                Text(kind.description, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            } else {
-                if (installed.isEmpty()) {
-                    GlassPanel {
-                        Text("На рабочем столе пока нет виджетов MONO.")
-                        TextButton(onClick = { library = false }) { Text("Открыть каталог") }
-                    }
-                }
-                androidx.compose.runtime.key(revision) {
-                    installed.forEach { (id, style) ->
-                        GlassPanel(onClick = { onOpen(id) }) {
-                            Text(style.displayTitle, fontWeight = FontWeight.SemiBold)
-                            Text("${style.kind.title} · ${style.backdrop.title}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-            if (presets.isNotEmpty()) {
-                Text("Мои шаблоны", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                presets.forEach { (key, style) ->
-                    GlassPanel {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(style.displayTitle, Modifier.weight(1f))
-                            TextButton(onClick = { onNew(style) }) { Text("Открыть") }
-                            TextButton(onClick = { onRemovePreset(key) }) { Text("Удалить") }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun GlassPanel(
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit
-) {
-    val shape = RoundedCornerShape(22.dp)
-    val action = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-    Column(
-        modifier.fillMaxWidth().clip(shape).background(studioPanel).then(action).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) { content() }
 }

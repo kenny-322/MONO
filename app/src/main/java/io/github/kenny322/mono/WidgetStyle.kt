@@ -10,10 +10,11 @@ import java.util.UUID
 
 internal enum class WidgetKind(val title: String, val symbol: String, val description: String) {
     CLOCK("Часы", "◷", "Время и дата"),
-    PLAN("План на сегодня", "✓", "Задачи с отметками"),
+    PLAN("Планы", "✓", "Задачи с отметками"),
     NOTE("Заметка", "≡", "Текст на рабочем столе"),
     CALENDAR("Календарь", "▦", "День недели, дата и месяц"),
     PHOTO("Фотография", "▧", "Любимый кадр"),
+    WEATHER("Погода", "☁", "Сейчас и на неделе"),
     BOARD("Комбинированный", "▥", "Часы, календарь и мини-модули")
 }
 
@@ -35,6 +36,11 @@ internal enum class WidgetSize(val title: String, val width: Int, val height: In
 
 internal enum class PhotoFit(val title: String) {
     FILL("Заполнить"), FIT("Целиком")
+}
+
+internal enum class WidgetFont(val title: String, val family: String?) {
+    SYSTEM("Системный", null), SANS("Гротеск", "sans-serif"),
+    SERIF("Антиква", "serif"), MONO("Моно", "monospace"), CONDENSED("Узкий", "sans-serif-condensed")
 }
 
 internal enum class WidgetAlign(val title: String) {
@@ -69,10 +75,23 @@ internal data class WidgetStyle(
     val title: String = "",
     val note: String = "",
     val tasks: List<PlanItem> = emptyList(),
-    val photo: String? = null,
-    val photoFit: PhotoFit = PhotoFit.FILL
+    val photos: List<String> = emptyList(),
+    val photoFit: PhotoFit = PhotoFit.FILL,
+    val photoShade: Int = 0,
+    val photoPlace: String = "",
+    val slideshowSince: Long = 0,
+    val font: WidgetFont = WidgetFont.SYSTEM,
+    val recordId: String? = null
 ) {
-    val displayTitle get() = title.ifBlank { kind.title }
+    val displayTitle get() = if (kind == WidgetKind.PLAN && title == "План на сегодня") kind.title
+        else title.ifBlank { kind.title }
+    val photo get() = photos.firstOrNull()
+
+    fun activePhoto(interval: Int): String? {
+        if (photos.size < 2 || slideshowSince <= 0) return photo
+        val elapsed = (System.currentTimeMillis() - slideshowSince).coerceAtLeast(0)
+        return photos[(elapsed / (interval * 60_000L) % photos.size).toInt()]
+    }
 
     val adjustedBackground: Int get() {
         val hsv = FloatArray(3)
@@ -89,7 +108,9 @@ internal data class WidgetStyle(
         .put("inkColor", ink).put("background", background).put("saturation", saturation)
         .put("brightness", brightness).put("border", border).put("battery", battery)
         .put("progress", progress).put("align", align.name).put("format", format.name)
-        .put("title", title).put("note", note).put("photo", photo).put("photoFit", photoFit.name)
+        .put("title", title).put("note", note).put("photos", JSONArray(photos)).put("photoFit", photoFit.name)
+        .put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
+        .put("font", font.name).put("recordId", recordId)
         .put("tasks", JSONArray().apply {
             tasks.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) }
         }).toString()
@@ -99,6 +120,7 @@ internal data class WidgetStyle(
             WidgetKind.CLOCK -> WidgetStyle()
             WidgetKind.CALENDAR -> WidgetStyle(kind = kind, clock = false, monthGrid = true, format = WidgetSize.LARGE)
             WidgetKind.PHOTO -> WidgetStyle(kind = kind, clock = false, calendar = false, border = false, format = WidgetSize.SMALL)
+            WidgetKind.WEATHER -> WidgetStyle(kind = kind, clock = false, calendar = false, format = WidgetSize.LARGE)
             WidgetKind.BOARD -> WidgetStyle(kind = kind, battery = true, format = WidgetSize.LARGE)
             else -> WidgetStyle(kind = kind, clock = false, calendar = false, format = WidgetSize.LARGE)
         }
@@ -139,8 +161,15 @@ internal data class WidgetStyle(
                         if (id.isBlank() || text.isBlank()) null else PlanItem(id, text, it.optBoolean("done"))
                     }
                 },
-                photo = json.optString("photo").takeIf { photoName.matches(it) },
-                photoFit = json.enum("photoFit", base.photoFit)
+                photos = json.optJSONArray("photos")?.let { array ->
+                    (0 until minOf(array.length(), 12)).mapNotNull { i -> array.optString(i).takeIf(::isPhotoKey) }
+                } ?: listOfNotNull(json.optString("photo").takeIf(::isPhotoKey)),
+                photoFit = json.enum("photoFit", base.photoFit),
+                photoShade = json.optInt("photoShade").coerceIn(0, 85),
+                photoPlace = json.optString("photoPlace").take(55),
+                slideshowSince = json.optLong("slideshowSince"),
+                font = json.enum("font", base.font),
+                recordId = json.optString("recordId").takeIf(photoName::matches)
             )
         }
     }
@@ -151,11 +180,14 @@ private inline fun <reified T : Enum<T>> JSONObject.enum(key: String, fallback: 
 
 internal val photoName = Regex("[0-9a-f-]{36}")
 
-internal class StyleStore(context: Context) {
+internal class StyleStore(private val context: Context) {
     private val preferences = context.getSharedPreferences("widget_styles", Context.MODE_PRIVATE)
 
     fun widget(id: Int, fallback: WidgetStyle = WidgetStyle()) =
-        preferences.getString("widget_$id", null)?.let(WidgetStyle::read) ?: fallback
+        resolve(preferences.getString("widget_$id", null)?.let(WidgetStyle::read) ?: fallback)
+
+    fun resolve(style: WidgetStyle): WidgetStyle =
+        style.recordId?.let { RecordStore(context).get(it)?.merge(style) } ?: style
 
     fun draft(format: WidgetSize) = preferences.getString("draft_${format.name}", null)?.let(WidgetStyle::read)
         ?: preferences.getString("draft", null)?.let(WidgetStyle::read)?.copy(format = format)

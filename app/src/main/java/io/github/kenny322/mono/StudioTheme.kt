@@ -3,36 +3,40 @@ package io.github.kenny322.mono
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 internal val studioColors = darkColorScheme(
-    background = Color(0xFF141417),
-    onBackground = Color(0xFFDCDCE1),
-    surface = Color(0xFF202126),
-    onSurface = Color(0xFFDCDCE1),
-    surfaceVariant = Color(0xFF33343B),
-    onSurfaceVariant = Color(0xFFBDBDC6),
-    surfaceContainer = Color(0xFF292A31),
-    surfaceContainerHigh = Color(0xFF303138),
-    surfaceContainerHighest = Color(0xFF393A42),
-    primary = Color(0xFFD0D1DB),
-    onPrimary = Color(0xFF27282E),
-    primaryContainer = Color(0xFF42444E),
-    onPrimaryContainer = Color(0xFFE2E2E9),
-    secondary = Color(0xFFC5C6D0),
-    onSecondary = Color(0xFF282930),
-    secondaryContainer = Color(0xFF3C3E48),
-    onSecondaryContainer = Color(0xFFDCDCE1),
-    outline = Color(0xFF9596A0),
-    outlineVariant = Color(0xFF54565F)
+    background = Color(0xFF151612), onBackground = Color(0xFFE7E6DE),
+    surface = Color(0xFF20211D), onSurface = Color(0xFFE7E6DE),
+    surfaceVariant = Color(0xFF30312C), onSurfaceVariant = Color(0xFFC2C1B5),
+    surfaceContainer = Color(0xFF282924), surfaceContainerHigh = Color(0xFF30312C),
+    surfaceContainerHighest = Color(0xFF373830),
+    primary = Color(0xFFD8CCA9), onPrimary = Color(0xFF29251A),
+    primaryContainer = Color(0xFFCEC09D), onPrimaryContainer = Color(0xFF28251D),
+    secondary = Color(0xFFC9C6B8), onSecondary = Color(0xFF2D2C25),
+    secondaryContainer = Color(0xFF393930), onSecondaryContainer = Color(0xFFE8E3D3),
+    outline = Color(0xFF9C998B), outlineVariant = Color(0xFF4A4B40)
 )
 
-internal val studioBackgroundStops = listOf(Color(0xFF28292F), Color(0xFF1E1F24), studioColors.background)
-internal val studioPanelStops = listOf(Color(0x1CFFFFFF), Color(0x0BFFFFFF))
-internal val studioBackground = Brush.verticalGradient(studioBackgroundStops)
-internal val studioPanel = Brush.linearGradient(studioPanelStops)
+internal val studioLightColors = lightColorScheme(
+    background = Color(0xFFF7F5EF), onBackground = Color(0xFF272822),
+    surface = Color(0xFFFDFBF6), onSurface = Color(0xFF272822),
+    surfaceVariant = Color(0xFFE9E6DC), onSurfaceVariant = Color(0xFF55564B),
+    surfaceContainer = Color(0xFFF0EDE4), surfaceContainerHigh = Color(0xFFEAE7DE),
+    surfaceContainerHighest = Color(0xFFE6E2D6),
+    primary = Color(0xFF5C5033), onPrimary = Color(0xFFFFF8E8),
+    primaryContainer = Color(0xFF514731), onPrimaryContainer = Color(0xFFFFF8E8),
+    secondaryContainer = Color(0xFFE8E1D2), onSecondaryContainer = Color(0xFF312C22),
+    outline = Color(0xFF767568), outlineVariant = Color(0xFFC9C5B8)
+)
+
+@Composable
+internal fun studioBackground() = Brush.verticalGradient(
+    listOf(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.background)
+)
 
 @Composable
 internal fun studioButtonColors() = ButtonDefaults.buttonColors(
