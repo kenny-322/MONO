@@ -1,13 +1,19 @@
 package io.github.kenny322.mono
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Build
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
@@ -38,15 +44,21 @@ class MainActivity : ComponentActivity() {
         val configuring = intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
         val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, externalId)
         if (configuring) setResult(RESULT_CANCELED, result)
+        val notificationRecord = intent.getStringExtra(EXTRA_PLAN_RECORD)?.let(recordStore::get)
+            ?.takeIf { it.kind == WidgetKind.PLAN }
         val format = providerFormat(this, externalId)
         if ((configuring || externalId != AppWidgetManager.INVALID_APPWIDGET_ID) && format == null) {
             finish()
             return
         }
         setContent {
+            val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                revision++
+                reconcilePlanReminders(applicationContext)
+            }
             val scope = rememberCoroutineScope()
             var settings by remember { mutableStateOf(settingsStore.read()) }
-            var section by rememberSaveable { mutableStateOf(StudioSection.CATALOG) }
+            var section by rememberSaveable { mutableStateOf(if (notificationRecord != null) StudioSection.RECORDS else StudioSection.CATALOG) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var showSchedule by rememberSaveable { mutableStateOf(false) }
             var showCities by rememberSaveable { mutableStateOf(false) }
@@ -54,8 +66,8 @@ class MainActivity : ComponentActivity() {
             var editorState by rememberSaveable {
                 mutableStateOf(format?.let { store.widget(externalId, store.draft(it)).serialize() })
             }
-            var recordId by rememberSaveable { mutableStateOf<String?>(null) }
-            var recordState by rememberSaveable { mutableStateOf<String?>(null) }
+            var recordId by rememberSaveable { mutableStateOf(notificationRecord?.id) }
+            var recordState by rememberSaveable { mutableStateOf(notificationRecord?.source?.serialize()) }
             var weatherRequest by remember { mutableIntStateOf(0) }
             var previewRevision by remember { mutableIntStateOf(0) }
             val presets = remember(revision) { store.presets() }
@@ -99,9 +111,23 @@ class MainActivity : ComponentActivity() {
                 recordState = it.source.serialize()
             }
             fun saveRecord(record: StudioRecord) {
+                val previous = recordStore.get(record.id)?.source?.tasks.orEmpty().associateBy(PlanItem::id)
+                val hasNewReminder = record.kind == WidgetKind.PLAN && record.source.tasks.any {
+                    it.pendingReminder != null && it.pendingReminder != previous[it.id]?.pendingReminder
+                }
                 recordStore.save(record)
                 revision++
                 refreshStudioWidgets(applicationContext)
+                if (hasNewReminder && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    val permissionState = getSharedPreferences("plan_reminder_access", MODE_PRIVATE)
+                    if (!permissionState.getBoolean("asked", false)) {
+                        permissionState.edit().putBoolean("asked", true).apply()
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
             }
 
             SideEffect {
@@ -168,7 +194,7 @@ class MainActivity : ComponentActivity() {
                     recordId != null -> {
                         val record = StudioRecord(requireNotNull(recordId), WidgetStyle.read(recordState))
                         RecordPage(record, settings.light, toggleTheme, records.any { it.id == record.id },
-                            closeRecord, openRecord,
+                            closeRecord, openRecord, reminderAccessRevision = revision,
                             save = { saveRecord(record); closeRecord() },
                             use = {
                                 saveRecord(record)
@@ -192,10 +218,11 @@ class MainActivity : ComponentActivity() {
                         section, { section = it }, settings.light, toggleTheme, { showSettings = true },
                         remember(installed, revision) { installed.map { it to store.widget(it) } }, presets,
                         records, openRecord, createNote = { openRecord(recordStore.add(WidgetKind.NOTE)) },
-                        addPlan = { plan ->
+                        addPlan = { plan, reminder ->
                             val record = recordStore.add(WidgetKind.PLAN)
-                            saveRecord(record.copy(source = record.source.copy(tasks = listOf(PlanItem.create(plan)))))
+                            saveRecord(record.copy(source = record.source.copy(tasks = listOf(PlanItem.create(plan, reminder)))))
                         },
+                        reminderAccessRevision = revision,
                         onNew = { editorState = store.resolve(it).serialize() },
                         onOpenSchedule = { showSchedule = true },
                         onOpen = { id -> editingId = id; editorState = store.widget(id).serialize() },
@@ -218,6 +245,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshWidgets()
+        reconcilePlanReminders(applicationContext)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

@@ -137,7 +137,8 @@ private fun ThemeToggle(light: Boolean, toggleTheme: () -> Unit) {
 internal fun StudioHome(
     section: StudioSection, setSection: (StudioSection) -> Unit, light: Boolean, toggleTheme: () -> Unit,
     settings: () -> Unit, installed: List<Pair<Int, WidgetStyle>>, presets: List<Pair<String, WidgetStyle>>,
-    records: List<StudioRecord>, showRecord: (StudioRecord) -> Unit, createNote: () -> Unit, addPlan: (String) -> Unit,
+    records: List<StudioRecord>, showRecord: (StudioRecord) -> Unit, createNote: () -> Unit, addPlan: (String, Long?) -> Unit,
+    reminderAccessRevision: Int,
     onNew: (WidgetStyle) -> Unit, onOpenSchedule: () -> Unit, onOpen: (Int) -> Unit,
     onRemoveWidget: (Int) -> Unit, onRemovePreset: (String) -> Unit
 ) {
@@ -222,7 +223,7 @@ internal fun StudioHome(
                         }
                     }
                 }
-                StudioSection.RECORDS -> RecordsList(records, showRecord, createNote, addPlan)
+                StudioSection.RECORDS -> RecordsList(records, showRecord, createNote, addPlan, reminderAccessRevision)
             }
         }
     }

@@ -48,11 +48,6 @@ internal enum class WidgetAlign(val title: String) {
     START("Слева"), CENTER("По центру")
 }
 
-internal data class PlanItem(val id: String, val text: String, val done: Boolean = false) {
-    companion object {
-        fun create(text: String) = PlanItem(UUID.randomUUID().toString(), text)
-    }
-}
 
 internal data class WidgetStyle(
     val kind: WidgetKind = WidgetKind.CLOCK,
@@ -124,7 +119,7 @@ internal data class WidgetStyle(
         .put("photoEnabled", photoEnabled).put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
         .put("font", font.name).put("recordId", recordId)
         .put("tasks", JSONArray().apply {
-            tasks.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) }
+            tasks.forEach { put(it.json()) }
         }).toString()
 
     companion object {
@@ -174,11 +169,7 @@ internal data class WidgetStyle(
                 title = json.optString("title").take(40),
                 note = json.optString("note").take(1600),
                 tasks = (0 until minOf(items.length(), 30)).mapNotNull { i ->
-                    items.optJSONObject(i)?.let {
-                        val id = it.optString("id")
-                        val text = it.optString("text").take(100)
-                        if (id.isBlank() || text.isBlank()) null else PlanItem(id, text, it.optBoolean("done"))
-                    }
+                    items.optJSONObject(i)?.let(PlanItem::read)
                 },
                 photos = json.optJSONArray("photos")?.let { array ->
                     (0 until minOf(array.length(), 12)).mapNotNull { i -> array.optString(i).takeIf(::isPhotoKey) }

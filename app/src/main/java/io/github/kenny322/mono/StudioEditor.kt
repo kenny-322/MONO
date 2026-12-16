@@ -319,7 +319,7 @@ private fun QuickContent(style: WidgetStyle, records: List<StudioRecord>, change
         }
         if (style.kind == WidgetKind.PLAN || style.kind == WidgetKind.BOARD) {
             Text("Планы", style = MaterialTheme.typography.titleMedium)
-            PlanFields(style, change)
+            PlanFields(style, change = change)
         }
     }
 }

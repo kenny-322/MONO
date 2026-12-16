@@ -152,7 +152,8 @@ internal fun CityDialog(current: WeatherCity, close: () -> Unit, choose: (Weathe
 
 @Composable
 internal fun RecordsList(
-    records: List<StudioRecord>, open: (StudioRecord) -> Unit, createNote: () -> Unit, addPlan: (String) -> Unit
+    records: List<StudioRecord>, open: (StudioRecord) -> Unit, createNote: () -> Unit,
+    addPlan: (String, Long?) -> Unit, reminderAccessRevision: Int
 ) {
     var plans by rememberSaveable { mutableStateOf(false) }
     val kind = if (plans) WidgetKind.PLAN else WidgetKind.NOTE
@@ -161,7 +162,7 @@ internal fun RecordsList(
         FilterChip(plans, { plans = true }, { Text("Планы") })
     }
     if (plans) {
-        EntryField("Добавить план", submit = addPlan)
+        NewPlanFields(reminderAccessRevision = reminderAccessRevision, add = addPlan)
     } else {
         Button(onClick = createNote, colors = studioButtonColors()) { Text("Новая заметка") }
     }
@@ -174,9 +175,11 @@ internal fun RecordsList(
             Text(record.title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textDecoration = if (singlePlan?.done == true) TextDecoration.LineThrough else TextDecoration.None)
+            singlePlan?.pendingReminder?.let { PlanReminderLabel(it) }
             if (record.kind == WidgetKind.PLAN && record.source.tasks.size > 1) {
                 Text("Выполнено ${record.source.tasks.count { it.done }} из ${record.source.tasks.size}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                record.source.tasks.mapNotNull { it.pendingReminder }.minOrNull()?.let { PlanReminderLabel(it) }
             } else if (record.kind == WidgetKind.NOTE && record.source.note.isNotBlank()) {
                 Text(record.source.note, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -187,10 +190,11 @@ internal fun RecordsList(
 @Composable
 internal fun RecordPage(
     record: StudioRecord, light: Boolean, toggleTheme: () -> Unit, exists: Boolean, close: () -> Unit,
-    change: (StudioRecord) -> Unit, save: () -> Unit, use: () -> Unit, delete: () -> Unit
+    change: (StudioRecord) -> Unit, reminderAccessRevision: Int, save: () -> Unit, use: () -> Unit, delete: () -> Unit
 ) {
     val style = record.source
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var reminderDraft by rememberSaveable(record.id) { mutableStateOf(style.tasks.singleOrNull()?.reminderAt) }
     StudioPage(if (record.kind == WidgetKind.NOTE) "Заметки" else "Планы", light, toggleTheme, close) {
         GlassPanel {
             if (record.kind == WidgetKind.NOTE) {
@@ -201,9 +205,14 @@ internal fun RecordPage(
             } else if (style.tasks.size <= 1) {
                 val plan = style.tasks.firstOrNull()
                 OutlinedTextField(plan?.text.orEmpty(), { value ->
-                    val updated = plan?.copy(text = value.take(100)) ?: PlanItem.create(value.take(100))
+                    val updated = (plan ?: PlanItem.create("")).copy(text = value.take(100), reminderAt = reminderDraft)
                     change(record.copy(source = style.copy(tasks = listOf(updated))))
                 }, label = { Text("План") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                PlanReminderField(reminderDraft, enabled = plan?.done != true) { time ->
+                    reminderDraft = time
+                    if (plan != null) change(record.copy(source = style.copy(tasks = listOf(plan.copy(reminderAt = time)))))
+                }
+                if (reminderDraft != null && plan?.done != true) PlanReminderAccess(reminderAccessRevision)
                 if (plan != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(plan.done, { change(record.copy(source = style.copy(tasks = listOf(plan.copy(done = it))))) })
@@ -211,7 +220,7 @@ internal fun RecordPage(
                     }
                 }
             } else {
-                PlanFields(style) { change(record.copy(source = it)) }
+                PlanFields(style, reminderAccessRevision = reminderAccessRevision) { change(record.copy(source = it)) }
             }
         }
         val hasContent = if (record.kind == WidgetKind.PLAN) style.tasks.any { it.text.isNotBlank() }
@@ -231,7 +240,9 @@ internal fun RecordPage(
 }
 
 @Composable
-internal fun PlanFields(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
+internal fun PlanFields(
+    style: WidgetStyle, reminderAccessRevision: Int? = null, change: (WidgetStyle) -> Unit
+) {
     style.tasks.forEach { item ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(item.done, { done -> change(style.copy(tasks = style.tasks.map {
@@ -240,10 +251,35 @@ internal fun PlanFields(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
             Text(item.text, Modifier.weight(1f))
             TextButton(onClick = { change(style.copy(tasks = style.tasks.filterNot { it.id == item.id })) }) { Text("Удалить") }
         }
+        if (reminderAccessRevision != null && !item.done) {
+            PlanReminderField(item.reminderAt) { time ->
+                change(style.copy(tasks = style.tasks.map {
+                    if (it.id == item.id) it.copy(reminderAt = time) else it
+                }))
+            }
+        }
     }
-    EntryField("Добавить план", enabled = style.tasks.size < 30) { text ->
-        change(style.copy(tasks = style.tasks + PlanItem.create(text)))
+    if (reminderAccessRevision == null) {
+        EntryField("Добавить план", enabled = style.tasks.size < 30) { text ->
+            change(style.copy(tasks = style.tasks + PlanItem.create(text)))
+        }
+    } else {
+        NewPlanFields(enabled = style.tasks.size < 30, reminderAccessRevision = reminderAccessRevision) { text, time ->
+            change(style.copy(tasks = style.tasks + PlanItem.create(text, time)))
+        }
+        if (style.tasks.any { it.pendingReminder != null }) PlanReminderAccess(reminderAccessRevision)
     }
+}
+
+@Composable
+private fun NewPlanFields(enabled: Boolean = true, reminderAccessRevision: Int, add: (String, Long?) -> Unit) {
+    var reminder by rememberSaveable { mutableStateOf<Long?>(null) }
+    EntryField("Добавить план", enabled = enabled) { text ->
+        add(text, reminder)
+        reminder = null
+    }
+    PlanReminderField(reminder, enabled = enabled) { reminder = it }
+    if (reminder != null) PlanReminderAccess(reminderAccessRevision)
 }
 
 @Composable

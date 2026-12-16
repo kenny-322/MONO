@@ -26,15 +26,28 @@ internal class RecordStore(private val context: Context) {
     fun add(kind: WidgetKind) = StudioRecord(UUID.randomUUID().toString(), WidgetStyle.fresh(kind))
 
     fun save(record: StudioRecord) {
-        prefs.edit().putString(record.id, record.source.serialize()).apply()
+        synchronized(planRecordLock) {
+            val previous = get(record.id)
+            val saved = if (record.kind == WidgetKind.PLAN) {
+                record.copy(source = record.source.copy(tasks = record.source.tasks.map {
+                    if (it.done) it.copy(reminderAt = null) else it
+                }))
+            } else record
+            prefs.edit().putString(saved.id, saved.source.serialize()).apply()
+            planRecordChanged(context, previous, saved)
+        }
     }
 
     fun detachAndDelete(id: String) {
-        val styleStore = StyleStore(context)
-        allWidgetIds(context).forEach { widgetId ->
-            val current = styleStore.widget(widgetId)
-            if (current.recordId == id) styleStore.saveWidget(widgetId, current.copy(recordId = null))
+        synchronized(planRecordLock) {
+            val previous = get(id)
+            val styleStore = StyleStore(context)
+            allWidgetIds(context).forEach { widgetId ->
+                val current = styleStore.widget(widgetId)
+                if (current.recordId == id) styleStore.saveWidget(widgetId, current.copy(recordId = null))
+            }
+            prefs.edit().remove(id).apply()
+            planRecordChanged(context, previous, null)
         }
-        prefs.edit().remove(id).apply()
     }
 }
