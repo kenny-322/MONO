@@ -38,3 +38,9 @@ internal class SettingsStore(context: Context) {
             .putString("city", value.city.json().toString()).apply()
     }
 }
+
+internal fun uses24HourClock(context: Context, format: ClockFormat): Boolean = when (format) {
+    ClockFormat.SYSTEM -> android.text.format.DateFormat.is24HourFormat(context)
+    ClockFormat.H12 -> false
+    ClockFormat.H24 -> true
+}

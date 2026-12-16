@@ -73,6 +73,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import java.time.LocalDate
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -83,6 +84,8 @@ internal fun StudioEditor(
     toggleTheme: () -> Unit,
     previewRevision: Int,
     records: List<StudioRecord>,
+    initialScheduleDate: LocalDate,
+    startInScheduleDayPicker: Boolean,
     chooseCity: () -> Unit,
     refreshWeather: () -> Unit,
     change: (WidgetStyle) -> Unit,
@@ -91,6 +94,10 @@ internal fun StudioEditor(
     apply: () -> Unit
 ) {
     val context = LocalContext.current
+    val schedule = if (style.kind == WidgetKind.SCHEDULE) rememberWeekSchedule() else null
+    var scheduleDay by rememberSaveable { mutableStateOf(initialScheduleDate.toString()) }
+    val scheduleDate = parseScheduleDate(scheduleDay) ?: LocalDate.now()
+    val schedulePreview = schedule?.let { SchedulePreview(it, scheduleDate) }
     val currentStyle by rememberUpdatedState(style)
     val currentChange by rememberUpdatedState(change)
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -184,17 +191,12 @@ internal fun StudioEditor(
                             Text("Выбери фото", color = if (light) Color(0xFF22232A) else Color(0xFFEDEDF0))
                         }
                     } else {
-                        val preview = if (style.kind == WidgetKind.SCHEDULE && style.schedule.days.all {
-                                style.schedule.eventsOn(it).isEmpty()
-                            }) style.copy(schedule = style.schedule.copy(events = scheduleSample)) else style
-                        LivePreview(preview, width, previewSize.height, scale, settings, previewRevision)
+                        LivePreview(style, width, previewSize.height, scale, settings, previewRevision, schedulePreview)
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (style.kind == WidgetKind.SCHEDULE && style.schedule.days.all {
-                            style.schedule.eventsOn(it).isEmpty()
-                        }) "Пример расписания" else "Предпросмотр", style = MaterialTheme.typography.bodyMedium)
+                    Text("Предпросмотр", style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = { light = !light }) { Text(if (light) "Тёмный фон" else "Светлый фон") }
                 }
                 Column(
@@ -209,7 +211,11 @@ internal fun StudioEditor(
                         Text("Размер установленного виджета меняется на рабочем столе. Здесь можно примерить разные размеры.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    QuickContent(style, records, change)
+                    if (schedule != null) {
+                        ScheduleFields(schedule, scheduleDate, { scheduleDay = it.toString() }, startInScheduleDayPicker)
+                    } else {
+                        QuickContent(style, records, change)
+                    }
                     if (style.hasWeather) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(settings.city.name, Modifier.weight(1f))
@@ -246,13 +252,14 @@ private fun previewBackdrop(light: Boolean) = Brush.linearGradient(
 
 @Composable
 private fun LivePreview(
-    style: WidgetStyle, width: Int, height: Int, scale: Float, settings: StudioSettings, revision: Int
+    style: WidgetStyle, width: Int, height: Int, scale: Float, settings: StudioSettings, revision: Int,
+    schedulePreview: SchedulePreview?
 ) {
     val context = LocalContext.current
-    val result by produceState<RemoteViews?>(null, style, width, height, settings, revision) {
+    val result by produceState<RemoteViews?>(null, style, width, height, settings, revision, schedulePreview) {
         // Coalesce slider changes before decoding photos or building a new preview surface.
         delay(45)
-        value = withContext(Dispatchers.IO) { widgetViews(context, style, width.coerceAtLeast(90), height) }
+        value = withContext(Dispatchers.IO) { widgetViews(context, style, width.coerceAtLeast(90), height, schedulePreview = schedulePreview) }
     }
     val density = LocalDensity.current
     val widthPx = with(density) { width.dp.roundToPx() }
@@ -281,10 +288,6 @@ private fun LivePreview(
 @Composable
 private fun QuickContent(style: WidgetStyle, records: List<StudioRecord>, change: (WidgetStyle) -> Unit) {
     if (style.kind == WidgetKind.PHOTO || style.kind == WidgetKind.WEATHER) return
-    if (style.kind == WidgetKind.SCHEDULE) {
-        ScheduleFields(style.schedule) { change(style.copy(schedule = it)) }
-        return
-    }
     GlassPanel {
         when (style.kind) {
             WidgetKind.CLOCK, WidgetKind.BOARD -> {

@@ -36,5 +36,6 @@
         </receiver>
         <receiver android:name=".PinWidgetReceiver" android:exported="false" />
         <receiver android:name=".PlanToggleReceiver" android:exported="false" />
+        <receiver android:name=".ScheduleActionReceiver" android:exported="false" />
     </application>
 </manifest>

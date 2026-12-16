@@ -1,0 +1,104 @@
+package io.github.kenny322.mono
+
+import java.time.LocalDate
+import java.util.Locale
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WeekScheduleTest {
+    private val monday = LocalDate.of(2026, 12, 14)
+
+    @Test
+    fun daysNavigateToTheSameWeek() {
+        assertEquals(WeekDay.MONDAY, WeekDay.of(monday))
+        assertEquals(monday, WeekDay.MONDAY.inWeekOf(monday.plusDays(6)))
+        assertEquals(monday.plusDays(6), WeekDay.SUNDAY.inWeekOf(monday))
+        assertEquals(WeekDay.MONDAY, WeekDay.of(monday.plusDays(7)))
+    }
+
+    @Test
+    fun createEditMoveAndDeleteKeepTimeOrder() {
+        val schedule = WeekSchedule()
+            .save(null, WeekDay.MONDAY, "Вечером", 19 * 60, EventTint.SAND)
+            .save(null, WeekDay.MONDAY, "Утром", 8 * 60 + 15, EventTint.BLUE)
+        val morning = schedule.eventsOn(WeekDay.MONDAY).first()
+        assertEquals("Утром", morning.text)
+        assertEquals("08:15", scheduleTime(morning, true, Locale.US))
+        assertEquals("8:15 AM", scheduleTime(morning, false, Locale.US))
+        val moved = schedule.save(morning.id, WeekDay.TUESDAY, "Встреча", 600, EventTint.SAGE)
+        assertEquals(listOf("Вечером"), moved.eventsOn(WeekDay.MONDAY).map { it.text })
+        assertEquals("Встреча", moved.eventsOn(WeekDay.TUESDAY).single().text)
+        assertTrue(moved.remove(morning.id).eventsOn(WeekDay.TUESDAY).isEmpty())
+    }
+
+    @Test
+    fun copiesHaveIndependentIdsAndCompletionMarks() {
+        val original = WeekSchedule().save(null, WeekDay.MONDAY, "Урок", 525, EventTint.SAND)
+        val id = original.events.single().id
+        val copy = original.toggle(id, monday).copyTo(id, setOf(WeekDay.MONDAY, WeekDay.WEDNESDAY, WeekDay.SUNDAY))
+        assertEquals(3, copy.events.size)
+        val sunday = copy.eventsOn(WeekDay.SUNDAY).single()
+        assertNotEquals(id, sunday.id)
+        assertEquals(525, sunday.minute)
+        assertEquals(EventTint.SAND, sunday.tint)
+        assertFalse(sunday.isDone(monday.plusDays(6)))
+    }
+
+    @Test
+    fun eventsRepeatButOccurrenceCompletionPersistsSeparately() {
+        val schedule = WeekSchedule().save(null, WeekDay.MONDAY, "Урок", 540, EventTint.DEFAULT)
+        val id = schedule.events.single().id
+        val marked = schedule.toggle(id, monday)
+        assertEquals(marked, marked.toggle(id, monday.plusDays(1)))
+        val restored = WeekSchedule.read(marked.json().toString())
+        assertEquals(marked, restored)
+        assertTrue(restored.event(id)!!.isDone(monday))
+        assertFalse(restored.event(id)!!.isDone(monday.plusWeeks(1)))
+        assertFalse(restored.toggle(id, monday).event(id)!!.isDone(monday))
+    }
+
+    @Test
+    fun legacyImportKeepsHiddenWeekendEventsAndDeduplicatesWidgetCopies() {
+        val legacy = JSONObject("""
+            {"weekends":false,"events":{
+              "MONDAY":[{"id":"a","text":"Урок","done":true}],
+              "SATURDAY":[{"id":"b","text":"Кружок","tint":"BLUE"}]
+            }}
+        """.trimIndent())
+        val migrated = WeekSchedule.fromLegacy(listOf(legacy, legacy), monday)
+        assertEquals(2, migrated.events.size)
+        assertEquals(DEFAULT_EVENT_TIME, migrated.event("a")!!.minute)
+        assertTrue(migrated.event("a")!!.isDone(monday))
+        assertEquals("Кружок", migrated.eventsOn(WeekDay.SATURDAY).single().text)
+        assertEquals(EventTint.BLUE, migrated.event("b")!!.tint)
+    }
+
+    @Test
+    fun overflowReservesItsOwnRowAndReportsEveryHiddenEvent() {
+        assertEquals(ScheduleRows(3, 0), scheduleRows(3, 60, 20))
+        assertEquals(ScheduleRows(2, 4), scheduleRows(6, 60, 20))
+        assertEquals(ScheduleRows(0, 3), scheduleRows(3, 20, 20))
+        assertEquals(ScheduleRows(0, 0), scheduleRows(0, 60, 20))
+        assertEquals("Ещё 1 событие", moreEventsLabel(1))
+        assertEquals("Ещё 4 события", moreEventsLabel(4))
+        assertEquals("Ещё 11 событий", moreEventsLabel(11))
+    }
+    @Test
+    fun widgetResizingKeepsRoomForTheDateAndShowsTheWeekWhenItFits() {
+        val narrow = scheduleLayout(105, 74, 15, 1f, false)
+        val small = scheduleLayout(160, 146, 15, 1f, false)
+        val wide = scheduleLayout(300, 240, 15, 1f, false)
+        assertFalse(small.showsWeek)
+        assertTrue(small.shortDate)
+        assertEquals(48, small.arrowWidth)
+        assertTrue(105 - 2 * narrow.horizontalPadding - 2 * narrow.arrowWidth >= 35)
+        assertTrue(wide.showsWeek)
+        assertFalse(wide.shortDate)
+        assertTrue(wide.eventsHeight > small.eventsHeight)
+    }
+
+}

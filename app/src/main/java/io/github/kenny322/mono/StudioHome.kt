@@ -138,7 +138,8 @@ internal fun StudioHome(
     section: StudioSection, setSection: (StudioSection) -> Unit, light: Boolean, toggleTheme: () -> Unit,
     settings: () -> Unit, installed: List<Pair<Int, WidgetStyle>>, presets: List<Pair<String, WidgetStyle>>,
     records: List<StudioRecord>, showRecord: (StudioRecord) -> Unit, createNote: () -> Unit, addPlan: (String) -> Unit,
-    onNew: (WidgetStyle) -> Unit, onOpen: (Int) -> Unit, onRemoveWidget: (Int) -> Unit, onRemovePreset: (String) -> Unit
+    onNew: (WidgetStyle) -> Unit, onOpenSchedule: () -> Unit, onOpen: (Int) -> Unit,
+    onRemoveWidget: (Int) -> Unit, onRemovePreset: (String) -> Unit
 ) {
     var removeCandidate by rememberSaveable { mutableStateOf<Int?>(null) }
     var reveal by rememberSaveable { mutableStateOf(false) }
@@ -180,7 +181,10 @@ internal fun StudioHome(
                     gallery.chunked(2).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                             row.forEach { template ->
-                                TemplateCard(template, Modifier.weight(1f)) { onNew(template.style) }
+                                TemplateCard(template, Modifier.weight(1f)) {
+                                    if (template.style.kind == WidgetKind.SCHEDULE) onOpenSchedule()
+                                    else onNew(template.style)
+                                }
                             }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
@@ -283,16 +287,10 @@ private fun TemplateCard(template: StudioTemplate, modifier: Modifier, open: () 
                         Text("Заметки", color = ink, style = MaterialTheme.typography.titleMedium)
                         Text("Мысли и идеи", color = ink, style = MaterialTheme.typography.bodySmall)
                     }
-                    WidgetKind.SCHEDULE -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        WeekDay.entries.take(5).forEach { day ->
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(day.compact, color = ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                val event = scheduleSample[day]?.firstOrNull()
-                                if (event != null) {
-                                    Text(event.text, color = ink, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
+                    WidgetKind.SCHEDULE -> {
+                        Text("Пн · Расписание", color = ink, style = MaterialTheme.typography.titleMedium)
+                        Text("09:00  Учёба", color = ink, style = MaterialTheme.typography.bodySmall)
+                        Text("16:30  Встреча", color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     WidgetKind.PHOTO -> Unit
                 }

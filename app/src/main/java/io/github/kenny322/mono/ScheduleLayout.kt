@@ -1,0 +1,29 @@
+package io.github.kenny322.mono
+
+import kotlin.math.roundToInt
+
+internal data class ScheduleLayout(
+    val showsWeek: Boolean, val shortDate: Boolean, val horizontalPadding: Int, val verticalPadding: Int,
+    val headerHeight: Int, val weekHeight: Int, val captionHeight: Int, val arrowWidth: Int,
+    val dateSize: Int, val eventSize: Int, val rowHeight: Int, val eventsHeight: Int
+)
+
+internal fun scheduleLayout(width: Int, height: Int, bodySize: Int, fontScale: Float, hasCaption: Boolean): ScheduleLayout {
+    val wide = width >= 245 && height >= 100
+    val compact = width < 155 || height < 90
+    val horizontalPadding = if (compact) 5 else 10
+    val verticalPadding = if (height < 90) 4 else 7
+    val headerHeight = if (wide) 32 else if (height < 90) 38 else 48
+    val weekHeight = if (wide) 30 else 0
+    val captionHeight = if (hasCaption && height >= 136) 17 else 0
+    val eventSize = minOf(bodySize, if (compact) 11 else if (wide) 15 else 13)
+    val eventsHeight = (height - 2 * verticalPadding - headerHeight - weekHeight - captionHeight).coerceAtLeast(1)
+    val rowHeight = maxOf(19, (eventSize * fontScale.coerceAtLeast(1f) * 1.65f).roundToInt()).coerceAtMost(eventsHeight)
+    val shortDate = !wide && width < 220
+    val arrowWidth = ((width - horizontalPadding * 2 - 35) / 2).coerceIn(22, 48)
+    return ScheduleLayout(
+        showsWeek = wide, shortDate = shortDate, horizontalPadding = horizontalPadding, verticalPadding = verticalPadding,
+        headerHeight = headerHeight, weekHeight = weekHeight, captionHeight = captionHeight, arrowWidth = arrowWidth,
+        dateSize = if (shortDate) 10 else 13, eventSize = eventSize, rowHeight = rowHeight, eventsHeight = eventsHeight
+    )
+}

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private var installed by mutableStateOf<List<Int>>(emptyList())
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
             var settings by remember { mutableStateOf(settingsStore.read()) }
             var section by rememberSaveable { mutableStateOf(StudioSection.CATALOG) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
+            var showSchedule by rememberSaveable { mutableStateOf(false) }
             var showCities by rememberSaveable { mutableStateOf(false) }
             var editingId by rememberSaveable { mutableIntStateOf(externalId) }
             var editorState by rememberSaveable {
@@ -103,11 +105,12 @@ class MainActivity : ComponentActivity() {
                     refreshStudioWidgets(applicationContext)
                 }
             }
-            BackHandler(editorState != null || recordId != null || showSettings) {
+            BackHandler(editorState != null || recordId != null || showSettings || showSchedule) {
                 when {
                     editorState != null -> closeEditor()
                     recordId != null -> closeRecord()
-                    else -> showSettings = false
+                    showSettings -> showSettings = false
+                    else -> showSchedule = false
                 }
             }
             val toggleTheme = { changeSettings(settings.copy(light = !settings.light)) }
@@ -120,6 +123,11 @@ class MainActivity : ComponentActivity() {
                         StudioEditor(
                             style = style, editing = editing, settings = settings, toggleTheme = toggleTheme,
                             previewRevision = previewRevision, records = records,
+                            initialScheduleDate = if (editing && style.kind == WidgetKind.SCHEDULE) {
+                                ScheduleStore(applicationContext).selectedDate(editingId)
+                            } else LocalDate.now(),
+                            startInScheduleDayPicker = externalId == editingId &&
+                                intent.getBooleanExtra(EXTRA_SCHEDULE_DAY_PICKER, false),
                             chooseCity = { showCities = true }, refreshWeather = { weatherRequest++ },
                             change = { editorState = it.serialize() }, close = closeEditor,
                             savePreset = {
@@ -168,6 +176,8 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+                    showSchedule -> SchedulePage(settings.light, toggleTheme, close = { showSchedule = false },
+                        configure = { editorState = WidgetStyle.fresh(WidgetKind.SCHEDULE).serialize() })
                     else -> StudioHome(
                         section, { section = it }, settings.light, toggleTheme, { showSettings = true },
                         remember(installed, revision) { installed.map { it to store.widget(it) } }, presets,
@@ -177,6 +187,7 @@ class MainActivity : ComponentActivity() {
                             saveRecord(record.copy(source = record.source.copy(tasks = listOf(PlanItem.create(plan)))))
                         },
                         onNew = { editorState = store.resolve(it).serialize() },
+                        onOpenSchedule = { showSchedule = true },
                         onOpen = { id -> editingId = id; editorState = store.widget(id).serialize() },
                         onRemoveWidget = { id ->
                             scope.launch {

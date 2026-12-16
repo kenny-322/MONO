@@ -83,7 +83,12 @@ open class MonoWidget : AppWidgetProvider() {
     override fun onDeleted(context: Context, ids: IntArray) {
         enqueue(goAsync()) {
             val store = StyleStore(context)
-            ids.forEach(store::remove)
+            val scheduleStore = ScheduleStore(context)
+            ids.forEach { id ->
+                if (store.widget(id).kind == WidgetKind.SCHEDULE) scheduleStore.read()
+                store.remove(id)
+                scheduleStore.forgetSelection(id)
+            }
             scheduleRefresh(context)
         }
     }
@@ -109,11 +114,6 @@ class PlanToggleReceiver : BroadcastReceiver() {
         enqueue(goAsync()) {
             val store = StyleStore(context)
             val style = store.widget(id)
-            if (style.kind == WidgetKind.SCHEDULE) {
-                val schedule = style.schedule.toggled(itemId) ?: return@enqueue
-                saveAndRefresh(context, id, style.copy(schedule = schedule))
-                return@enqueue
-            }
             if (style.tasks.none { it.id == itemId }) return@enqueue
             val updated = style.copy(tasks = style.tasks.map {
                 if (it.id == itemId) it.copy(done = !it.done) else it
@@ -126,6 +126,34 @@ class PlanToggleReceiver : BroadcastReceiver() {
             }
         }
     }
+}
+
+class ScheduleActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        if (providerFormat(context, id) == null) return
+        val event = intent.getStringExtra(EXTRA_SCHEDULE_EVENT)
+        val day = parseScheduleDate(intent.getStringExtra(EXTRA_SCHEDULE_DAY))
+        val step = intent.getIntExtra(EXTRA_SCHEDULE_STEP, 0)
+        enqueue(goAsync()) {
+            val style = StyleStore(context).widget(id)
+            if (style.kind != WidgetKind.SCHEDULE) return@enqueue
+            val store = ScheduleStore(context)
+            if (event != null && day != null) {
+                if (store.update { it.toggle(event, day) }) refreshWidgets(context) { it.kind == WidgetKind.SCHEDULE }
+            } else {
+                val newDate = if (step == -1 || step == 1) store.selectedDate(id).plusDays(step.toLong()) else day
+                if (newDate != null) {
+                    store.select(id, newDate)
+                    updateWidget(context, AppWidgetManager.getInstance(context), id, style)
+                }
+            }
+        }
+    }
+}
+
+internal fun refreshScheduleWidgets(context: Context) {
+    enqueue(null) { refreshWidgets(context) { it.kind == WidgetKind.SCHEDULE } }
 }
 
 class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
@@ -145,7 +173,7 @@ class WidgetDateWorker(context: Context, parameters: WorkerParameters) : Worker(
     override fun doWork(): Result {
         if (System.currentTimeMillis() < inputData.getLong("midnight", 0L)) return Result.retry()
         widgetExecutor.submit {
-            refreshWidgets(applicationContext) { it.showsDate }
+            refreshWidgets(applicationContext, ::needsDateRefresh)
             scheduleDateRefresh(applicationContext)
         }.get()
         return Result.success()
@@ -154,10 +182,12 @@ class WidgetDateWorker(context: Context, parameters: WorkerParameters) : Worker(
 
 private const val DATE_WORK_TAG = "mono_widget_date"
 
+private fun needsDateRefresh(style: WidgetStyle) = style.showsDate || style.kind == WidgetKind.SCHEDULE
+
 private fun scheduleDateRefresh(context: Context) {
     val store = StyleStore(context)
     val work = WorkManager.getInstance(context)
-    if (allWidgetIds(context).none { store.widget(it).showsDate }) {
+    if (allWidgetIds(context).none { needsDateRefresh(store.widget(it)) }) {
         work.cancelAllWorkByTag(DATE_WORK_TAG)
         return
     }
@@ -257,6 +287,7 @@ internal fun removeInstalledWidget(context: Context, id: Int): Boolean {
     }.getOrDefault(false)
     if (removed) enqueue(null) {
         StyleStore(context).remove(id)
+        ScheduleStore(context).forgetSelection(id)
         scheduleRefresh(context)
     }
     return removed
@@ -299,7 +330,9 @@ private fun launcherSizes(options: Bundle): List<SizeF> =
     options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty()
         .filter { it.width > 0 && it.height > 0 }
 
-internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, height: Int, id: Int? = null): RemoteViews {
+internal fun widgetViews(
+    context: Context, style: WidgetStyle, width: Int, height: Int, id: Int? = null, schedulePreview: SchedulePreview? = null
+): RemoteViews {
     val settings = SettingsStore(context).read()
     val shownPhoto = if (settings.background && id != null) style.activePhoto(settings.photoInterval) else style.photo
     val surface = widgetSurface(context, width, height, style, shownPhoto)
@@ -307,7 +340,7 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
         listOfNotNull(PhotoFiles(context).date(shownPhoto), style.photoPlace.takeIf(String::isNotBlank)).joinToString(" · ")
     } else ""
     if (style.kind == WidgetKind.SCHEDULE) {
-        return scheduleWidgetViews(context, style, width, height, id, surface, caption)
+        return scheduleWidgetViews(context, style, width, height, id, surface, caption, schedulePreview)
     }
     val weather = if (style.hasWeather) WeatherStore(context).cached(settings.city) else null
     val withClock = style.clock && style.kind in clockKinds
@@ -325,11 +358,7 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
         else -> ""
     }
     val gravity = if (style.align == WidgetAlign.CENTER) Gravity.CENTER else Gravity.START
-    val use24h = when (settings.clock) {
-        ClockFormat.SYSTEM -> android.text.format.DateFormat.is24HourFormat(context)
-        ClockFormat.H12 -> false
-        ClockFormat.H24 -> true
-    }
+    val use24h = uses24HourClock(context, settings.clock)
     val dateSize = if (withClock) minOf(style.bodySize, 17) else style.bodySize
     val rightInset = when {
         weatherSide -> 90
@@ -449,8 +478,11 @@ internal fun eventToggle(context: Context, widgetId: Int, eventId: String): Pend
     return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }
 
-internal fun widgetEditorIntent(context: Context, id: Int): PendingIntent {
+internal fun widgetEditorIntent(context: Context, id: Int, showDayPicker: Boolean = false): PendingIntent {
     val intent = Intent(context, MainActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+    if (showDayPicker) {
+        intent.setData(Uri.parse("mono://schedule/$id/picker")).putExtra(EXTRA_SCHEDULE_DAY_PICKER, true)
+    }
     return PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }
 

@@ -78,7 +78,6 @@ internal data class WidgetStyle(
     val title: String = "",
     val note: String = "",
     val tasks: List<PlanItem> = emptyList(),
-    val schedule: WeekSchedule = WeekSchedule(),
     val photos: List<String> = emptyList(),
     val photoEnabled: Boolean = true,
     val photoFit: PhotoFit = PhotoFit.FILL,
@@ -124,7 +123,6 @@ internal data class WidgetStyle(
         .put("title", title).put("note", note).put("photos", JSONArray(photos)).put("photoFit", photoFit.name)
         .put("photoEnabled", photoEnabled).put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
         .put("font", font.name).put("recordId", recordId)
-        .put("schedule", if (kind == WidgetKind.SCHEDULE) schedule.json() else null)
         .put("tasks", JSONArray().apply {
             tasks.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) }
         }).toString()
@@ -182,7 +180,6 @@ internal data class WidgetStyle(
                         if (id.isBlank() || text.isBlank()) null else PlanItem(id, text, it.optBoolean("done"))
                     }
                 },
-                schedule = WeekSchedule.read(json.optJSONObject("schedule")),
                 photos = json.optJSONArray("photos")?.let { array ->
                     (0 until minOf(array.length(), 12)).mapNotNull { i -> array.optString(i).takeIf(::isPhotoKey) }
                 } ?: listOfNotNull(json.optString("photo").takeIf(::isPhotoKey)),
@@ -220,6 +217,7 @@ internal class StyleStore(private val context: Context) {
         ?: WidgetStyle(format = format)
 
     fun saveWidget(id: Int, style: WidgetStyle) {
+        if (style.kind == WidgetKind.SCHEDULE) ScheduleStore(context).read()
         preferences.edit().putString("widget_$id", style.serialize()).apply()
     }
 

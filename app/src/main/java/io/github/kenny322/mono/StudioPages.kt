@@ -270,7 +270,7 @@ internal fun EntryField(label: String, enabled: Boolean = true, submit: (String)
 }
 
 @Composable
-private fun StudioPage(title: String, light: Boolean, toggleTheme: () -> Unit, close: () -> Unit,
+internal fun StudioPage(title: String, light: Boolean, toggleTheme: () -> Unit, close: () -> Unit,
     content: @Composable () -> Unit) {
     Scaffold(
         modifier = Modifier.imePadding(),
