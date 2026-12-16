@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -60,12 +62,26 @@ internal fun rememberWeekSchedule(): WeekSchedule {
 }
 
 @Composable
-internal fun SchedulePage(light: Boolean, toggleTheme: () -> Unit, close: () -> Unit, configure: () -> Unit) {
+internal fun SchedulePage(
+    light: Boolean, toggleTheme: () -> Unit, close: () -> Unit,
+    addWidget: () -> Unit, configure: () -> Unit
+) {
     val schedule = rememberWeekSchedule()
     var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    StudioPage("Расписание", light, toggleTheme, close) {
+    StudioPage("Расписание", light, toggleTheme, close, bottomBar = {
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+                .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = configure) { Text("Настроить") }
+            Button(onClick = addWidget, colors = studioButtonColors(), modifier = Modifier.weight(1f)) {
+                Text("Добавить виджет")
+            }
+        }
+    }) {
         ScheduleFields(schedule, parseScheduleDate(selected) ?: LocalDate.now(), { selected = it.toString() })
-        TextButton(onClick = configure) { Text("Настроить виджет") }
     }
 }
 

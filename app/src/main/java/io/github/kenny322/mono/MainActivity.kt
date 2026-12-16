@@ -74,6 +74,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            fun addWidget(style: WidgetStyle): Boolean {
+                store.saveDraft(style)
+                val requested = requestWidgetPin(this@MainActivity, style)
+                if (!requested) {
+                    Toast.makeText(this@MainActivity,
+                        "Удерживай рабочий стол, открой «Виджеты» и выбери MONO нужного размера.",
+                        Toast.LENGTH_LONG).show()
+                }
+                return requested
+            }
+
             val closeEditor = {
                 if (externalId != AppWidgetManager.INVALID_APPWIDGET_ID) finish()
                 else {
@@ -144,12 +155,8 @@ class MainActivity : ComponentActivity() {
                                     applyWidgetStyle(applicationContext, editingId, ready)
                                     if (configuring) setResult(RESULT_OK, result)
                                     closeEditor()
-                                } else {
-                                    store.saveDraft(ready)
-                                    if (requestWidgetPin(this, ready)) closeEditor()
-                                    else Toast.makeText(this,
-                                        "Удерживай рабочий стол, открой «Виджеты» и выбери MONO нужного размера.",
-                                        Toast.LENGTH_LONG).show()
+                                } else if (addWidget(ready)) {
+                                    closeEditor()
                                 }
                             }
                         )
@@ -176,8 +183,11 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
-                    showSchedule -> SchedulePage(settings.light, toggleTheme, close = { showSchedule = false },
-                        configure = { editorState = WidgetStyle.fresh(WidgetKind.SCHEDULE).serialize() })
+                    showSchedule -> SchedulePage(
+                        settings.light, toggleTheme, close = { showSchedule = false },
+                        addWidget = { addWidget(WidgetStyle.fresh(WidgetKind.SCHEDULE)) },
+                        configure = { editorState = WidgetStyle.fresh(WidgetKind.SCHEDULE).serialize() }
+                    )
                     else -> StudioHome(
                         section, { section = it }, settings.light, toggleTheme, { showSettings = true },
                         remember(installed, revision) { installed.map { it to store.widget(it) } }, presets,

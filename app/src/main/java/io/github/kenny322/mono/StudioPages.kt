@@ -271,11 +271,12 @@ internal fun EntryField(label: String, enabled: Boolean = true, submit: (String)
 
 @Composable
 internal fun StudioPage(title: String, light: Boolean, toggleTheme: () -> Unit, close: () -> Unit,
-    content: @Composable () -> Unit) {
+    bottomBar: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onSurface,
-        topBar = { Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { StudioHeader(title, light, toggleTheme, close) } }
+        topBar = { Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { StudioHeader(title, light, toggleTheme, close) } },
+        bottomBar = bottomBar
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).background(studioBackground())
             .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 13.dp),
