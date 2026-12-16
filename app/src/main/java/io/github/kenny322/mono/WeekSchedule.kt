@@ -8,9 +8,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
-internal enum class WeekDay(val label: String, val compact: String) {
-    MONDAY("Понедельник", "Пн"), TUESDAY("Вторник", "Вт"), WEDNESDAY("Среда", "Ср"),
-    THURSDAY("Четверг", "Чт"), FRIDAY("Пятница", "Пт"), SATURDAY("Суббота", "Сб"), SUNDAY("Воскресенье", "Вс");
+internal enum class WeekDay(val label: Int, val compact: Int) {
+    MONDAY(R.string.monday, R.string.monday_short), TUESDAY(R.string.tuesday, R.string.tuesday_short), WEDNESDAY(R.string.wednesday, R.string.wednesday_short),
+    THURSDAY(R.string.thursday, R.string.thursday_short), FRIDAY(R.string.friday, R.string.friday_short), SATURDAY(R.string.saturday, R.string.saturday_short), SUNDAY(R.string.sunday, R.string.sunday_short);
 
     fun inWeekOf(date: LocalDate): LocalDate = date.plusDays((ordinal - of(date).ordinal).toLong())
 
@@ -19,9 +19,9 @@ internal enum class WeekDay(val label: String, val compact: String) {
     }
 }
 
-internal enum class EventTint(val label: String, val color: Int?) {
-    DEFAULT("Обычный", null), SAND("Песочный", 0xFFE1C99B.toInt()),
-    SAGE("Шалфей", 0xFFA8C1AC.toInt()), BLUE("Голубой", 0xFFA5BCD3.toInt())
+internal enum class EventTint(val label: Int, val color: Int?) {
+    DEFAULT(R.string.default_tint, null), SAND(R.string.sand_tint, 0xFFE1C99B.toInt()),
+    SAGE(R.string.sage, 0xFFA8C1AC.toInt()), BLUE(R.string.sky_blue, 0xFFA5BCD3.toInt())
 }
 
 internal const val DEFAULT_EVENT_TIME = 9 * 60
@@ -127,16 +127,6 @@ internal fun parseScheduleDate(value: String?): LocalDate? =
 
 internal fun scheduleTime(event: ScheduleEvent, use24Hours: Boolean, locale: Locale): String =
     event.time.format(DateTimeFormatter.ofPattern(if (use24Hours) "HH:mm" else "h:mm a", locale))
-
-internal fun moreEventsLabel(count: Int): String {
-    val word = when {
-        count % 100 in 11..14 -> "событий"
-        count % 10 == 1 -> "событие"
-        count % 10 in 2..4 -> "события"
-        else -> "событий"
-    }
-    return "Ещё $count $word"
-}
 
 internal data class ScheduleRows(val shown: Int, val hidden: Int)
 

@@ -1,6 +1,7 @@
 package io.github.kenny322.mono
 
 import android.graphics.Color as AndroidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,10 +46,10 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 private val colors = listOf(
-    "Белый" to 0xFFF6F6FA.toInt(), "Серебро" to 0xFFCCD0D8.toInt(),
-    "Графит" to 0xFF32343D.toInt(), "Чёрный" to 0xFF141417.toInt(),
-    "Лёд" to 0xFFB7C7F8.toInt(), "Лаванда" to 0xFFCAB6E8.toInt(),
-    "Шалфей" to 0xFFA8C1AA.toInt(), "Песок" to 0xFFE2C1A3.toInt()
+    R.string.white to 0xFFF6F6FA.toInt(), R.string.silver to 0xFFCCD0D8.toInt(),
+    R.string.graphite to 0xFF32343D.toInt(), R.string.black to 0xFF141417.toInt(),
+    R.string.ice to 0xFFB7C7F8.toInt(), R.string.lavender to 0xFFCAB6E8.toInt(),
+    R.string.sage to 0xFFA8C1AA.toInt(), R.string.sand to 0xFFE2C1A3.toInt()
 )
 
 @Composable
@@ -56,14 +57,15 @@ internal fun ColorSetting(label: String, argb: Int, choose: (Int) -> Unit) {
     var dialog by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        TextButton(onClick = { dialog = true }) { Text("Палитра · ${hex(argb)}") }
+        TextButton(onClick = { dialog = true }) { Text(stringResource(R.string.palette, hex(argb))) }
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         colors.forEach { (name, value) ->
+            val swatchDescription = stringResource(name)
             Box(
                 Modifier.size(37.dp).clip(CircleShape).background(Color(value))
                     .border(if (value == argb) 3.dp else 1.dp, if (value == argb) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
-                    .semantics { contentDescription = name }
+                    .semantics { contentDescription = swatchDescription }
                     .clickable(role = Role.Button) { choose(value) }
             )
         }
@@ -84,6 +86,7 @@ private fun Palette(label: String, initial: Int, close: () -> Unit, choose: (Int
     var brightness by remember(initial) { mutableFloatStateOf(hsv[2]) }
     var code by remember(initial) { mutableStateOf(hex(initial)) }
     val chosen = parseHex(code)
+    val fieldDescription = stringResource(R.string.saturation_brightness_field)
 
     fun update(nextHue: Float, nextSaturation: Float, nextBrightness: Float) {
         hue = nextHue
@@ -100,7 +103,7 @@ private fun Palette(label: String, initial: Int, close: () -> Unit, choose: (Int
                 val hueColor = Color(AndroidColor.HSVToColor(floatArrayOf(hue, 1f, 1f)))
                 Canvas(
                     Modifier.fillMaxWidth().height(135.dp).clip(RoundedCornerShape(14.dp))
-                        .semantics { contentDescription = "Поле оттенка: насыщенность и яркость" }
+                        .semantics { contentDescription = fieldDescription }
                         .pointerInput(hue) {
                             detectTapGestures { point ->
                                 update(hue, (point.x / size.width).coerceIn(0f, 1f),
@@ -121,7 +124,7 @@ private fun Palette(label: String, initial: Int, close: () -> Unit, choose: (Int
                     drawCircle(Color.Black, 7.dp.toPx(), marker, style = Stroke(3.dp.toPx()))
                     drawCircle(Color.White, 7.dp.toPx(), marker, style = Stroke(1.5.dp.toPx()))
                 }
-                Text("Тон", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.hue), style = MaterialTheme.typography.bodyMedium)
                 Slider(hue, { update(it, saturation, brightness) }, valueRange = 0f..359.99f)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(36.dp).clip(CircleShape).background(Color(chosen ?: initial)))
@@ -138,8 +141,8 @@ private fun Palette(label: String, initial: Int, close: () -> Unit, choose: (Int
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { chosen?.let(choose) }, enabled = chosen != null) { Text("Готово") } },
-        dismissButton = { TextButton(onClick = close) { Text("Отмена") } }
+        confirmButton = { TextButton(onClick = { chosen?.let(choose) }, enabled = chosen != null) { Text(stringResource(R.string.done)) } },
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
     )
 }
 

@@ -12,6 +12,8 @@ import kotlin.math.roundToInt
 
 internal data class WeatherCity(val name: String, val region: String, val latitude: Double, val longitude: Double) {
     val cacheKey get() = "$latitude,$longitude"
+    fun displayName(context: Context) = if (this == MOSCOW) context.getString(R.string.moscow) else name
+
     fun json() = JSONObject().put("name", name).put("region", region).put("latitude", latitude).put("longitude", longitude)
     companion object {
         val MOSCOW = WeatherCity("Москва", "Россия", 55.7558, 37.6176)
@@ -21,7 +23,7 @@ internal data class WeatherCity(val name: String, val region: String, val latitu
 }
 
 internal data class ForecastDay(val date: LocalDate, val code: Int, val high: Double, val low: Double) {
-    val weekday: String get() = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag("ru"))
+    fun weekday(locale: Locale) = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
 }
 
 internal data class WeatherReport(
@@ -66,9 +68,9 @@ internal class WeatherStore(context: Context) {
     }
 }
 
-internal fun findCities(query: String): List<WeatherCity> {
+internal fun findCities(query: String, language: String): List<WeatherCity> {
     val uri = Uri.parse("https://geocoding-api.open-meteo.com/v1/search").buildUpon()
-        .appendQueryParameter("name", query).appendQueryParameter("language", "ru")
+        .appendQueryParameter("name", query).appendQueryParameter("language", language.substringBefore('-').takeUnless { it == "orv" } ?: "ru")
         .appendQueryParameter("count", "8").build()
     val cities = fetchWeatherJson(uri).optJSONArray("results") ?: return emptyList()
     return (0 until cities.length()).map { i ->
@@ -89,14 +91,14 @@ private fun fetchWeatherJson(uri: Uri): JSONObject {
     } finally { connection.disconnect() }
 }
 
-internal enum class WeatherSign(val icon: Int, val caption: String) {
-    CLEAR(R.drawable.ic_weather_clear, "Ясно"),
-    PARTLY(R.drawable.ic_weather_partly, "Переменная облачность"),
-    CLOUD(R.drawable.ic_weather_cloud, "Облачно"),
-    FOG(R.drawable.ic_weather_fog, "Туман"),
-    RAIN(R.drawable.ic_weather_rain, "Дождь"),
-    SNOW(R.drawable.ic_weather_snow, "Снег"),
-    THUNDER(R.drawable.ic_weather_thunder, "Гроза")
+internal enum class WeatherSign(val icon: Int, val caption: Int) {
+    CLEAR(R.drawable.ic_weather_clear, R.string.clear_skies),
+    PARTLY(R.drawable.ic_weather_partly, R.string.partly_cloudy),
+    CLOUD(R.drawable.ic_weather_cloud, R.string.cloudy),
+    FOG(R.drawable.ic_weather_fog, R.string.fog),
+    RAIN(R.drawable.ic_weather_rain, R.string.rain),
+    SNOW(R.drawable.ic_weather_snow, R.string.snow),
+    THUNDER(R.drawable.ic_weather_thunder, R.string.thunderstorm)
 }
 
 internal fun weatherSign(code: Int): WeatherSign = when (code) {

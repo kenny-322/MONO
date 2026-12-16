@@ -5,7 +5,7 @@ import java.util.UUID
 
 internal data class StudioRecord(val id: String, val source: WidgetStyle) {
     val kind get() = source.kind
-    val title get() = source.displayTitle
+    fun title(context: Context) = source.displayTitle(context)
 
     fun merge(style: WidgetStyle): WidgetStyle {
         if (style.kind != kind) return style
@@ -18,7 +18,7 @@ internal class RecordStore(private val context: Context) {
 
     fun list(): List<StudioRecord> = prefs.all.mapNotNull { (id, value) ->
         (value as? String)?.let { StudioRecord(id, WidgetStyle.read(it)) }
-    }.sortedBy { it.title.lowercase() }
+    }.sortedBy { it.title(context).lowercase() }
 
     fun get(id: String): StudioRecord? = prefs.getString(id, null)
         ?.let { StudioRecord(id, WidgetStyle.read(it)) }

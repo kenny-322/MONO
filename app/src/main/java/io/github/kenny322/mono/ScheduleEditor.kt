@@ -2,6 +2,7 @@ package io.github.kenny322.mono
 
 import android.app.TimePickerDialog
 import android.content.SharedPreferences
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -35,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,16 +71,16 @@ internal fun SchedulePage(
 ) {
     val schedule = rememberWeekSchedule()
     var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    StudioPage("Расписание", light, toggleTheme, close, bottomBar = {
+    StudioPage(stringResource(R.string.schedule), light, toggleTheme, close, bottomBar = {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
                 .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = configure) { Text("Настроить") }
+            TextButton(onClick = configure) { Text(stringResource(R.string.customize)) }
             Button(onClick = addWidget, colors = studioButtonColors(), modifier = Modifier.weight(1f)) {
-                Text("Добавить виджет")
+                Text(stringResource(R.string.add_widget))
             }
         }
     }) {
@@ -90,7 +93,7 @@ internal fun ScheduleFields(
     schedule: WeekSchedule, date: LocalDate, select: (LocalDate) -> Unit, startInDayPicker: Boolean = false
 ) {
     val context = LocalContext.current
-    val locale = context.resources.configuration.locales[0]
+    val locale = context.studioDateLocale
     val clock = SettingsStore(context).read().clock
     val use24Hours = uses24HourClock(context, clock)
     val storage = remember(context.applicationContext) { ScheduleStore(context) }
@@ -107,60 +110,63 @@ internal fun ScheduleFields(
     }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        DayArrow("‹", "Предыдущий день") { select(date.minusDays(1)) }
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        DayArrow(if (rtl) "›" else "‹", stringResource(R.string.previous_day)) { select(date.minusDays(1)) }
         TextButton(onClick = { chooseDay = true }, modifier = Modifier.weight(1f)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(day.label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(day.label), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
                 Text(date.format(DateTimeFormatter.ofPattern("d MMMM", locale)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        DayArrow("›", "Следующий день") { select(date.plusDays(1)) }
+        DayArrow(if (rtl) "‹" else "›", stringResource(R.string.next_day)) { select(date.plusDays(1)) }
     }
 
     if (items.isEmpty()) {
-        GlassPanel { Text("На этот день событий нет.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        GlassPanel { Text(stringResource(R.string.empty_schedule), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     } else {
         GlassPanel {
             items.forEach { event ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    val markDescription = stringResource(R.string.mark_event, event.text)
                     Checkbox(event.isDone(date), { editSchedule { it.toggle(event.id, date) } },
-                        modifier = Modifier.semantics { contentDescription = "Отметить ${event.text}" })
+                        modifier = Modifier.semantics { contentDescription = markDescription })
                     Box(Modifier.size(7.dp).background(markerColor(event), CircleShape))
                     Text(scheduleTime(event, use24Hours, locale), style = MaterialTheme.typography.labelLarge)
                     Text(event.text, Modifier.weight(1f).clickable(role = Role.Button) { editing = event.id },
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         textDecoration = if (event.isDone(date)) TextDecoration.LineThrough else TextDecoration.None)
+                    val editDescription = stringResource(R.string.edit_event_description, event.text)
                     IconButton(onClick = { editing = event.id }, modifier = Modifier.semantics {
-                        contentDescription = "Изменить ${event.text}"
+                        contentDescription = editDescription
                     }) { Text("⋯", style = MaterialTheme.typography.titleLarge) }
                 }
             }
         }
     }
     Button(onClick = { create = true }, colors = studioButtonColors(), modifier = Modifier.fillMaxWidth()) {
-        Text("+ Добавить событие")
+        Text(stringResource(R.string.add_event))
     }
 
     if (chooseDay) {
         AlertDialog(
             onDismissRequest = { chooseDay = false },
-            title = { Text("День недели") },
+            title = { Text(stringResource(R.string.day_of_week)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     WeekDay.entries.forEach { option ->
                         val candidate = option.inWeekOf(date)
                         TextButton(onClick = { select(candidate); chooseDay = false }, modifier = Modifier.fillMaxWidth()) {
-                            Text("${option.label}, ${candidate.format(DateTimeFormatter.ofPattern("d MMMM", locale))}")
+                            Text("${stringResource(option.label)}, ${candidate.format(DateTimeFormatter.ofPattern("d MMMM", locale))}")
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { select(LocalDate.now()); chooseDay = false }) { Text("Сегодня") }
+                TextButton(onClick = { select(LocalDate.now()); chooseDay = false }) { Text(stringResource(R.string.today)) }
             },
-            dismissButton = { TextButton(onClick = { chooseDay = false }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { chooseDay = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
@@ -190,15 +196,15 @@ internal fun ScheduleFields(
     if (pendingDelete != null) {
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Удалить событие?") },
-            text = { Text("«${pendingDelete.text}» исчезнет из еженедельного расписания.") },
+            title = { Text(stringResource(R.string.delete_event_title)) },
+            text = { Text(stringResource(R.string.delete_event_body, pendingDelete.text)) },
             confirmButton = {
                 TextButton(onClick = {
                     editSchedule { it.remove(pendingDelete.id) }
                     deleting = null
-                }) { Text("Удалить") }
+                }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
@@ -228,31 +234,31 @@ private fun EventDialog(
     val sample = ScheduleEvent("", day, label, time, tint)
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(if (event == null) "Новое событие" else "Изменить событие") },
+        title = { Text(if (event == null) stringResource(R.string.new_event) else stringResource(R.string.edit_event)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(label, { label = it.take(100) }, label = { Text("Название") },
+                OutlinedTextField(label, { label = it.take(100) }, label = { Text(stringResource(R.string.title)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 TextButton(onClick = {
                     TimePickerDialog(context, { _, hour, minute -> time = hour * 60 + minute },
                         time / 60, time % 60, use24Hours).show()
-                }) { Text("Время · ${scheduleTime(sample, use24Hours, locale)}") }
-                Text("День недели")
-                ChoiceRow(WeekDay.entries, day, WeekDay::compact) { day = it }
-                Text("Цвет")
-                ChoiceRow(EventTint.entries, tint, EventTint::label) { tint = it }
+                }) { Text(stringResource(R.string.event_time, scheduleTime(sample, use24Hours, locale))) }
+                Text(stringResource(R.string.day_of_week))
+                ChoiceRow(WeekDay.entries, day, { stringResource(it.compact) }) { day = it }
+                Text(stringResource(R.string.color))
+                ChoiceRow(EventTint.entries, tint, { stringResource(it.label) }) { tint = it }
                 if (copy != null || delete != null) {
                     Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        if (copy != null) TextButton(onClick = copy) { Text("Копировать") }
-                        if (delete != null) TextButton(onClick = delete) { Text("Удалить") }
+                        if (copy != null) TextButton(onClick = copy) { Text(stringResource(R.string.copy)) }
+                        if (delete != null) TextButton(onClick = delete) { Text(stringResource(R.string.delete)) }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { save(day, label, time, tint) }, enabled = label.isNotBlank()) { Text("Сохранить") }
+            TextButton(onClick = { save(day, label, time, tint) }, enabled = label.isNotBlank()) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = close) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
@@ -261,23 +267,24 @@ private fun CopyEventDialog(event: ScheduleEvent, close: () -> Unit, copy: (Set<
     var selected by rememberSaveable { mutableStateOf(0) }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Копировать на другие дни") },
+        title = { Text(stringResource(R.string.copy_event_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 WeekDay.entries.filterNot { it == event.day }.forEach { day ->
                     val bit = 1 shl day.ordinal
+                    val dayDescription = stringResource(day.label)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(selected and bit != 0, { selected = selected xor bit },
-                            modifier = Modifier.semantics { contentDescription = day.label })
-                        Text(day.label)
+                            modifier = Modifier.semantics { contentDescription = dayDescription })
+                        Text(stringResource(day.label))
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = { copy(WeekDay.entries.filter { selected and (1 shl it.ordinal) != 0 }.toSet()) },
-                enabled = selected != 0) { Text("Копировать") }
+                enabled = selected != 0) { Text(stringResource(R.string.copy)) }
         },
-        dismissButton = { TextButton(onClick = close) { Text("Отмена") } }
+        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
     )
 }

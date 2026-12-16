@@ -44,15 +44,16 @@ internal fun isReminderDue(plan: PlanItem?, expected: Long, sentAt: Long?, now: 
     plan?.pendingReminder == expected && expected > 0 && expected <= now && sentAt != expected
 
 internal fun planReminderLabel(
-    time: Long, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone)
+    time: Long, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone),
+    locale: Locale = Locale.forLanguageTag("ru"), todayLabel: String = "Сегодня", tomorrowLabel: String = "Завтра"
 ): String {
     val local = Instant.ofEpochMilli(time).atZone(zone)
     val day = when (local.toLocalDate()) {
-        today -> "Сегодня"
-        today.plusDays(1) -> "Завтра"
+        today -> todayLabel
+        today.plusDays(1) -> tomorrowLabel
         else -> {
             val pattern = if (local.year == today.year) "d MMM" else "d MMM yyyy"
-            local.format(DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag("ru")))
+            local.format(DateTimeFormatter.ofPattern(pattern, locale))
         }
     }
     return "$day, ${local.format(DateTimeFormatter.ofPattern("HH:mm"))}"

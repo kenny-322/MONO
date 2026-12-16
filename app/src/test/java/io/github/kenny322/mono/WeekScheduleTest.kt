@@ -83,9 +83,6 @@ class WeekScheduleTest {
         assertEquals(ScheduleRows(2, 4), scheduleRows(6, 60, 20))
         assertEquals(ScheduleRows(0, 3), scheduleRows(3, 20, 20))
         assertEquals(ScheduleRows(0, 0), scheduleRows(0, 60, 20))
-        assertEquals("Ещё 1 событие", moreEventsLabel(1))
-        assertEquals("Ещё 4 события", moreEventsLabel(4))
-        assertEquals("Ещё 11 событий", moreEventsLabel(11))
     }
     @Test
     fun widgetResizingKeepsRoomForTheDateAndShowsTheWeekWhenItFits() {

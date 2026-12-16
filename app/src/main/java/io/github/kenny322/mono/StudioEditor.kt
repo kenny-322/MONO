@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -127,7 +128,7 @@ internal fun StudioEditor(
                     currentChange(updated)
                 }
                 if (keys.size < requested.size) {
-                    Toast.makeText(context, "Некоторые фото не удалось открыть.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.photos_failed), Toast.LENGTH_LONG).show()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -156,7 +157,7 @@ internal fun StudioEditor(
         topBar = {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.statusBars)) {
-                StudioHeader(style.kind.title, settings.light, toggleTheme, close)
+                StudioHeader(stringResource(style.kind.title), settings.light, toggleTheme, close)
             }
         },
         bottomBar = {
@@ -164,13 +165,13 @@ internal fun StudioEditor(
                 .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "Свернуть" else "Настроить")
+                    Text(if (expanded) stringResource(R.string.collapse) else stringResource(R.string.customize))
                 }
                 Button(
                     onClick = apply, colors = studioButtonColors(),
                     enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null),
                     modifier = Modifier.weight(1f)
-                ) { Text(if (editing) "Сохранить" else "Добавить виджет") }
+                ) { Text(if (editing) stringResource(R.string.save) else stringResource(R.string.add_widget)) }
             }
         }
     ) { insets ->
@@ -188,7 +189,7 @@ internal fun StudioEditor(
                     if (style.kind == WidgetKind.PHOTO && style.photo == null) {
                         Box(Modifier.width((width * scale).dp).height((previewSize.height * scale).dp),
                             contentAlignment = Alignment.Center) {
-                            Text("Выбери фото", color = if (light) Color(0xFF22232A) else Color(0xFFEDEDF0))
+                            Text(stringResource(R.string.pick_photo), color = if (light) Color(0xFF22232A) else Color(0xFFEDEDF0))
                         }
                     } else {
                         LivePreview(style, width, previewSize.height, scale, settings, previewRevision, schedulePreview)
@@ -196,19 +197,19 @@ internal fun StudioEditor(
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Предпросмотр", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { light = !light }) { Text(if (light) "Тёмный фон" else "Светлый фон") }
+                    Text(stringResource(R.string.preview), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { light = !light }) { Text(if (light) stringResource(R.string.preview_dark) else stringResource(R.string.preview_light)) }
                 }
                 Column(
                     Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(horizontal = 18.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ChoiceRow(WidgetSize.entries, previewSize, WidgetSize::title) {
+                    ChoiceRow(WidgetSize.entries, previewSize, { stringResource(it.title) }) {
                         previewSize = it
                         if (!editing) change(style.copy(format = it))
                     }
                     if (editing) {
-                        Text("Размер установленного виджета меняется на рабочем столе. Здесь можно примерить разные размеры.",
+                        Text(stringResource(R.string.resize_widget_help),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (schedule != null) {
@@ -218,16 +219,16 @@ internal fun StudioEditor(
                     }
                     if (style.hasWeather) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(settings.city.name, Modifier.weight(1f))
-                            TextButton(onClick = chooseCity) { Text("Город") }
-                            TextButton(onClick = refreshWeather) { Text("Обновить") }
+                            Text(settings.city.displayName(context), Modifier.weight(1f))
+                            TextButton(onClick = chooseCity) { Text(stringResource(R.string.city)) }
+                            TextButton(onClick = refreshWeather) { Text(stringResource(R.string.refresh)) }
                         }
                     }
                     QuickBackground(style, importing, change) {
                         primaryChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
                     if (expanded) {
-                        Text("Оформление", modifier = Modifier.bringIntoViewRequester(advancedAnchor),
+                        Text(stringResource(R.string.appearance), modifier = Modifier.bringIntoViewRequester(advancedAnchor),
                             style = MaterialTheme.typography.titleLarge)
                         Appearance(style, change)
                         AdvancedPhotos(style, importing, change) {
@@ -237,7 +238,7 @@ internal fun StudioEditor(
                         TextButton(
                             onClick = savePreset,
                             enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null)
-                        ) { Text("Сохранить как шаблон") }
+                        ) { Text(stringResource(R.string.save_template)) }
                     }
                 }
             }
@@ -291,34 +292,34 @@ private fun QuickContent(style: WidgetStyle, records: List<StudioRecord>, change
     GlassPanel {
         when (style.kind) {
             WidgetKind.CLOCK, WidgetKind.BOARD -> {
-                SettingCheck("Часы", style.clock) {
+                SettingCheck(stringResource(R.string.clock), style.clock) {
                     if (style.kind == WidgetKind.BOARD || it || style.calendar) change(style.copy(clock = it))
                 }
-                SettingCheck("Дата", style.calendar) {
+                SettingCheck(stringResource(R.string.date), style.calendar) {
                     if (style.kind == WidgetKind.BOARD || it || style.clock) change(style.copy(calendar = it))
                 }
-                SettingCheck("Погода", style.clockWeather) { change(style.copy(clockWeather = it)) }
+                SettingCheck(stringResource(R.string.weather), style.clockWeather) { change(style.copy(clockWeather = it)) }
             }
             else -> Unit
         }
         if (style.calendar && style.kind in listOf(WidgetKind.CALENDAR, WidgetKind.BOARD)) {
-            SettingCheck("Сетка месяца", style.monthGrid) { change(style.copy(monthGrid = it)) }
+            SettingCheck(stringResource(R.string.month_grid), style.monthGrid) { change(style.copy(monthGrid = it)) }
         }
         val candidates = records.filter { it.kind == style.kind }
         if (candidates.isNotEmpty()) {
-            Text("Связать с записью")
+            Text(stringResource(R.string.link_entry))
             ChoiceRow(listOf(null) + candidates.map { it.id }, style.recordId,
-                { id -> candidates.firstOrNull { it.id == id }?.title ?: "Отдельно" }) { id ->
+                { id -> candidates.firstOrNull { it.id == id }?.title(LocalContext.current) ?: stringResource(R.string.separate_entry) }) { id ->
                 val selected = candidates.find { it.id == id }
                 change(selected?.merge(style) ?: style.copy(recordId = null))
             }
         }
         if (style.kind == WidgetKind.NOTE || style.kind == WidgetKind.BOARD) {
             OutlinedTextField(style.note, { change(style.copy(note = it.take(1600))) },
-                label = { Text("Текст заметки") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
+                label = { Text(stringResource(R.string.note_text)) }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
         }
         if (style.kind == WidgetKind.PLAN || style.kind == WidgetKind.BOARD) {
-            Text("Планы", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.plans), style = MaterialTheme.typography.titleMedium)
             PlanFields(style, change = change)
         }
     }
@@ -327,14 +328,14 @@ private fun QuickContent(style: WidgetStyle, records: List<StudioRecord>, change
 @Composable
 private fun QuickBackground(style: WidgetStyle, importing: Boolean, change: (WidgetStyle) -> Unit, pick: () -> Unit) {
     GlassPanel {
-        Text(if (style.kind == WidgetKind.PHOTO) "Готовые фото" else "Фон",
+        Text(if (style.kind == WidgetKind.PHOTO) stringResource(R.string.ready_photos) else stringResource(R.string.background),
             style = MaterialTheme.typography.titleMedium)
         if (style.kind != WidgetKind.PHOTO) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Backdrop.entries.forEach { backdrop ->
                     FilterChip(style.photo == null && style.backdrop == backdrop,
                         { change(style.copy(backdrop = backdrop, photoEnabled = false)) },
-                        { Text(backdrop.title) })
+                        { Text(stringResource(backdrop.title)) })
                 }
             }
         }
@@ -351,13 +352,13 @@ private fun QuickBackground(style: WidgetStyle, importing: Boolean, change: (Wid
                             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                             shape
                         ), contentScale = ContentScale.Crop)
-                    Text(photo.title, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp),
+                    Text(stringResource(photo.title), modifier = Modifier.padding(start = 2.dp, bottom = 3.dp),
                         style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
         TextButton(onClick = pick, enabled = !importing) {
-            Text(if (importing) "Открываю фото…" else "Выбрать фото из галереи")
+            Text(if (importing) stringResource(R.string.opening_photos) else stringResource(R.string.choose_gallery_photo))
         }
     }
 }
@@ -365,22 +366,22 @@ private fun QuickBackground(style: WidgetStyle, importing: Boolean, change: (Wid
 @Composable
 private fun AdvancedPhotos(style: WidgetStyle, importing: Boolean, change: (WidgetStyle) -> Unit, append: () -> Unit) {
     GlassPanel {
-        Text("Кадрирование и слайд-шоу", style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = append, enabled = !importing && style.photos.size < 12) { Text("Добавить фото в слайд-шоу") }
+        Text(stringResource(R.string.crop_and_slideshow), style = MaterialTheme.typography.titleMedium)
+        TextButton(onClick = append, enabled = !importing && style.photos.size < 12) { Text(stringResource(R.string.add_slideshow_photo)) }
         style.photos.forEachIndexed { index, key ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(StudioPhoto.entries.find { it.key == key }?.title ?: "Фото ${index + 1}", Modifier.weight(1f))
+                Text(StudioPhoto.entries.find { it.key == key }?.let { stringResource(it.title) } ?: stringResource(R.string.photo_number, index + 1), Modifier.weight(1f))
                 TextButton(onClick = {
                     val remaining = style.photos.toMutableList().apply { removeAt(index) }
                     change(style.copy(photos = remaining, slideshowSince = 0))
-                }) { Text("Убрать") }
+                }) { Text(stringResource(R.string.remove)) }
             }
         }
         if (style.photos.isNotEmpty()) {
-            ChoiceRow(PhotoFit.entries, style.photoFit, PhotoFit::title) { change(style.copy(photoFit = it)) }
+            ChoiceRow(PhotoFit.entries, style.photoFit, { stringResource(it.title) }) { change(style.copy(photoFit = it)) }
             OutlinedTextField(style.photoPlace, { change(style.copy(photoPlace = it.take(55))) },
-                label = { Text("Место или подпись") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            SettingSlider("Затемнение фото", style.photoShade, 0..85, "%") { change(style.copy(photoShade = it)) }
+                label = { Text(stringResource(R.string.photo_location)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            SettingSlider(stringResource(R.string.photo_shade), style.photoShade, 0..85, "%") { change(style.copy(photoShade = it)) }
         }
     }
 }
@@ -388,12 +389,12 @@ private fun AdvancedPhotos(style: WidgetStyle, importing: Boolean, change: (Widg
 @Composable
 private fun MiniModules(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
     GlassPanel {
-        Text("Мини-модули", style = MaterialTheme.typography.titleMedium)
-        SettingCheck("Заряд аккумулятора", style.battery) { change(style.copy(battery = it)) }
+        Text(stringResource(R.string.extras), style = MaterialTheme.typography.titleMedium)
+        SettingCheck(stringResource(R.string.battery), style.battery) { change(style.copy(battery = it)) }
         if (style.kind == WidgetKind.PLAN || style.kind == WidgetKind.BOARD) {
-            SettingCheck("Счётчик выполненных задач", style.progress) { change(style.copy(progress = it)) }
+            SettingCheck(stringResource(R.string.completed_task_counter), style.progress) { change(style.copy(progress = it)) }
         }
-        Text("Появляются, когда хватает места.", style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(R.string.extra_space_help), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -401,42 +402,42 @@ private fun MiniModules(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
 @Composable
 private fun Appearance(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
     GlassPanel {
-        Text("Подложка и границы", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.surface_and_border), style = MaterialTheme.typography.titleMedium)
         if (style.photo != null) {
-            ChoiceRow(Backdrop.entries, style.backdrop, Backdrop::title) { change(style.copy(backdrop = it)) }
+            ChoiceRow(Backdrop.entries, style.backdrop, { stringResource(it.title) }) { change(style.copy(backdrop = it)) }
         }
         if (style.backdrop != Backdrop.CLEAR) {
-            SettingSlider(if (style.backdrop == Backdrop.GLASS) "Плотность стекла" else "Непрозрачность",
+            SettingSlider(if (style.backdrop == Backdrop.GLASS) stringResource(R.string.glass_opacity) else stringResource(R.string.opacity),
                 style.opacity, 0..100, "%") { change(style.copy(opacity = it)) }
         }
         if (style.backdrop == Backdrop.SOLID) {
-            ColorSetting("Цвет фона", style.background) { change(style.copy(background = it)) }
-            SettingSlider("Яркость фона", style.brightness, 15..200, "%") { change(style.copy(brightness = it)) }
-            SettingSlider("Насыщенность фона", style.saturation, 0..200, "%") { change(style.copy(saturation = it)) }
+            ColorSetting(stringResource(R.string.background_color), style.background) { change(style.copy(background = it)) }
+            SettingSlider(stringResource(R.string.background_brightness), style.brightness, 15..200, "%") { change(style.copy(brightness = it)) }
+            SettingSlider(stringResource(R.string.background_saturation), style.saturation, 0..200, "%") { change(style.copy(saturation = it)) }
         }
-        SettingCheck("Граница по краям", style.border) { change(style.copy(border = it)) }
-        SettingSlider("Скругление", style.radius, 0..42, " dp") { change(style.copy(radius = it)) }
+        SettingCheck(stringResource(R.string.border), style.border) { change(style.copy(border = it)) }
+        SettingSlider(stringResource(R.string.corner_radius), style.radius, 0..42, " dp") { change(style.copy(radius = it)) }
     }
     if (style.kind != WidgetKind.PHOTO) {
         GlassPanel {
-            Text("Текст", style = MaterialTheme.typography.titleMedium)
-            ColorSetting("Цвет текста", style.ink) { change(style.copy(ink = it)) }
-            Text("Шрифт")
-            ChoiceRow(WidgetFont.entries, style.font, WidgetFont::title) { change(style.copy(font = it)) }
-            ChoiceRow(WidgetAlign.entries, style.align, WidgetAlign::title) { change(style.copy(align = it)) }
+            Text(stringResource(R.string.text), style = MaterialTheme.typography.titleMedium)
+            ColorSetting(stringResource(R.string.text_color), style.ink) { change(style.copy(ink = it)) }
+            Text(stringResource(R.string.font))
+            ChoiceRow(WidgetFont.entries, style.font, { stringResource(it.title) }) { change(style.copy(font = it)) }
+            ChoiceRow(WidgetAlign.entries, style.align, { stringResource(it.title) }) { change(style.copy(align = it)) }
             if (style.clock && style.kind in listOf(WidgetKind.CLOCK, WidgetKind.BOARD)) {
-                SettingCheck("Часы на всю ширину", style.autoClockSize) { change(style.copy(autoClockSize = it)) }
+                SettingCheck(stringResource(R.string.auto_clock_size), style.autoClockSize) { change(style.copy(autoClockSize = it)) }
                 if (!style.autoClockSize) {
-                    SettingSlider("Размер часов", style.size, 24..100, " sp") { change(style.copy(size = it)) }
+                    SettingSlider(stringResource(R.string.clock_size), style.size, 24..100, " sp") { change(style.copy(size = it)) }
                 }
             }
-            SettingSlider("Размер текста", style.bodySize, 10..23, " sp") { change(style.copy(bodySize = it)) }
+            SettingSlider(stringResource(R.string.text_size), style.bodySize, 10..23, " sp") { change(style.copy(bodySize = it)) }
         }
     }
 }
 
 @Composable
-internal fun <T> ChoiceRow(values: List<T>, selected: T, title: (T) -> String, choose: (T) -> Unit) {
+internal fun <T> ChoiceRow(values: List<T>, selected: T, title: @Composable (T) -> String, choose: (T) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         values.forEach { option ->
             FilterChip(selected == option, { choose(option) }, { Text(title(option)) })

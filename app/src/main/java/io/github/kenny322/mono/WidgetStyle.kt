@@ -8,25 +8,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-internal enum class WidgetKind(val title: String, val symbol: String, val description: String) {
-    CLOCK("Часы", "◷", "Время и дата"),
-    PLAN("Планы", "✓", "Задачи с отметками"),
-    NOTE("Заметки", "≡", "Текст на рабочем столе"),
-    SCHEDULE("Расписание", "▤", "События по дням недели"),
-    CALENDAR("Календарь", "▦", "День недели, дата и месяц"),
-    PHOTO("Фото виджет", "▧", "Любимый кадр"),
-    WEATHER("Погода", "☁", "Сейчас и на неделе"),
-    BOARD("Комбинированный", "▥", "Часы, календарь и мини-модули")
+internal enum class WidgetKind(val title: Int, val symbol: String, val description: Int) {
+    CLOCK(R.string.clock, "◷", R.string.time_and_date),
+    PLAN(R.string.plans, "✓", R.string.plans_description),
+    NOTE(R.string.notes, "≡", R.string.notes_description),
+    SCHEDULE(R.string.schedule, "▤", R.string.schedule_description),
+    CALENDAR(R.string.calendar, "▦", R.string.calendar_description),
+    PHOTO(R.string.photo_widget, "▧", R.string.photo_description),
+    WEATHER(R.string.weather, "☁", R.string.weather_description),
+    BOARD(R.string.dashboard, "▥", R.string.dashboard_description)
 }
 
-internal enum class Backdrop(val title: String) {
-    GLASS("Стекло"), CLEAR("Прозрачный"), SOLID("Цвет")
+internal enum class Backdrop(val title: Int) {
+    GLASS(R.string.glass), CLEAR(R.string.transparent), SOLID(R.string.color)
 }
 
-internal enum class WidgetSize(val title: String, val width: Int, val height: Int) {
-    SMALL("Малый", 160, 146),
-    WIDE("Широкий", 300, 150),
-    LARGE("Большой", 300, 240);
+internal enum class WidgetSize(val title: Int, val width: Int, val height: Int) {
+    SMALL(R.string.small, 160, 146),
+    WIDE(R.string.wide, 300, 150),
+    LARGE(R.string.large, 300, 240);
 
     fun provider(context: Context) = ComponentName(context, when (this) {
         SMALL -> SmallMonoWidget::class.java
@@ -35,17 +35,17 @@ internal enum class WidgetSize(val title: String, val width: Int, val height: In
     })
 }
 
-internal enum class PhotoFit(val title: String) {
-    FILL("Заполнить"), FIT("Целиком")
+internal enum class PhotoFit(val title: Int) {
+    FILL(R.string.crop_fill), FIT(R.string.crop_fit)
 }
 
-internal enum class WidgetFont(val title: String, val family: String?) {
-    SYSTEM("Системный", null), SANS("Гротеск", "sans-serif"),
-    SERIF("Антиква", "serif"), MONO("Моно", "monospace"), CONDENSED("Узкий", "sans-serif-condensed")
+internal enum class WidgetFont(val title: Int, val family: String?) {
+    SYSTEM(R.string.system_default, null), SANS(R.string.sans_serif, "sans-serif"),
+    SERIF(R.string.serif, "serif"), MONO(R.string.monospace, "monospace"), CONDENSED(R.string.condensed, "sans-serif-condensed")
 }
 
-internal enum class WidgetAlign(val title: String) {
-    START("Слева"), CENTER("По центру")
+internal enum class WidgetAlign(val title: Int) {
+    START(R.string.align_start), CENTER(R.string.align_center)
 }
 
 
@@ -82,9 +82,9 @@ internal data class WidgetStyle(
     val font: WidgetFont = WidgetFont.SYSTEM,
     val recordId: String? = null
 ) {
-    val displayTitle get() = if (kind == WidgetKind.PLAN) {
-        title.takeUnless { it.isBlank() || it == "План на сегодня" } ?: tasks.firstOrNull()?.text ?: kind.title
-    } else title.ifBlank { kind.title }
+    fun displayTitle(context: Context): String = if (kind == WidgetKind.PLAN) {
+        title.takeUnless { it.isBlank() || it == "План на сегодня" } ?: tasks.firstOrNull()?.text ?: context.getString(kind.title)
+    } else title.ifBlank { context.getString(kind.title) }
     val showsDate get() = calendar && kind in dateKinds
     val hasWeather get() = kind == WidgetKind.WEATHER || (clockWeather && kind in clockKinds)
     val photo get() = if (photoEnabled) photos.firstOrNull() else null

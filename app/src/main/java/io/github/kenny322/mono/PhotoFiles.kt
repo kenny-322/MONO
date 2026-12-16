@@ -14,20 +14,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-internal enum class StudioPhoto(val key: String, val title: String, val drawable: Int) {
-    PEAKS("builtin_peaks", "Горы на закате", R.drawable.photo_peaks),
-    CLOUDS("builtin_clouds", "Облака", R.drawable.photo_clouds),
-    BLOSSOM("builtin_blossom", "Нежные розы", R.drawable.photo_blossom),
-    DAWN("builtin_dawn", "Розовый рассвет", R.drawable.photo_dawn),
-    MEADOW("builtin_meadow", "Лавандовое поле", R.drawable.photo_meadow),
-    COAST("builtin_coast", "Берег", R.drawable.photo_coast),
-    LAKE("builtin_lake", "Горное озеро", R.drawable.photo_lake),
-    MIST("builtin_mist", "Лес в тумане", R.drawable.photo_mist),
-    DEW("builtin_dew", "Роса", R.drawable.photo_dew),
-    DUNES("builtin_dunes", "Песчаные дюны", R.drawable.photo_dunes),
-    RIDGE("builtin_ridge", "Горный рельеф", R.drawable.photo_himalaya),
-    NIGHT("builtin_night", "Ночная орбита", R.drawable.photo_night),
-    EARTH("builtin_earth", "Восход Земли", R.drawable.photo_earthrise);
+internal enum class StudioPhoto(val key: String, val title: Int, val drawable: Int) {
+    PEAKS("builtin_peaks", R.string.photo_peaks, R.drawable.photo_peaks),
+    CLOUDS("builtin_clouds", R.string.photo_clouds, R.drawable.photo_clouds),
+    BLOSSOM("builtin_blossom", R.string.photo_blossom, R.drawable.photo_blossom),
+    DAWN("builtin_dawn", R.string.photo_dawn, R.drawable.photo_dawn),
+    MEADOW("builtin_meadow", R.string.photo_meadow, R.drawable.photo_meadow),
+    COAST("builtin_coast", R.string.photo_coast, R.drawable.photo_coast),
+    LAKE("builtin_lake", R.string.photo_lake, R.drawable.photo_lake),
+    MIST("builtin_mist", R.string.photo_mist, R.drawable.photo_mist),
+    DEW("builtin_dew", R.string.photo_dew, R.drawable.photo_dew),
+    DUNES("builtin_dunes", R.string.photo_dunes, R.drawable.photo_dunes),
+    RIDGE("builtin_ridge", R.string.photo_ridge, R.drawable.photo_himalaya),
+    NIGHT("builtin_night", R.string.photo_orbit, R.drawable.photo_night),
+    EARTH("builtin_earth", R.string.photo_earthrise, R.drawable.photo_earthrise);
 
     companion object {
         val photoWidget = entries.filterNot { it == EARTH }

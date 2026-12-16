@@ -2,6 +2,7 @@ package io.github.kenny322.mono
 
 import android.Manifest
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -34,6 +35,10 @@ import java.time.LocalDate
 class MainActivity : ComponentActivity() {
     private var installed by mutableStateOf<List<Int>>(emptyList())
     private var revision by mutableIntStateOf(0)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(SettingsStore(newBase).language().applyTo(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +89,7 @@ class MainActivity : ComponentActivity() {
                         requestWeatherRefresh(applicationContext)
                     }
                 }
+                if (previous.language != value.language) recreate()
             }
 
             fun addWidget(style: WidgetStyle): Boolean {
@@ -91,7 +97,7 @@ class MainActivity : ComponentActivity() {
                 val requested = requestWidgetPin(this@MainActivity, style)
                 if (!requested) {
                     Toast.makeText(this@MainActivity,
-                        "Удерживай рабочий стол, открой «Виджеты» и выбери MONO нужного размера.",
+                        getString(R.string.pin_widget_help),
                         Toast.LENGTH_LONG).show()
                 }
                 return requested
@@ -170,7 +176,7 @@ class MainActivity : ComponentActivity() {
                             savePreset = {
                                 store.addPreset(style.copy(recordId = null))
                                 revision++
-                                Toast.makeText(this, "Шаблон сохранён", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this, getString(R.string.template_saved), Toast.LENGTH_SHORT).show()
                             },
                             apply = {
                                 val ready = if (style.photos.size > 1 && style.slideshowSince == 0L) {
@@ -230,8 +236,8 @@ class MainActivity : ComponentActivity() {
                             scope.launch {
                                 val removed = withContext(Dispatchers.IO) { removeInstalledWidget(applicationContext, id) }
                                 refreshWidgets()
-                                val message = if (removed) "Виджет удалён"
-                                    else "На рабочем столе удерживай виджет и выбери «Удалить»."
+                                val message = if (removed) getString(R.string.widget_removed)
+                                    else getString(R.string.remove_widget_help)
                                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                             }
                         },

@@ -47,14 +47,14 @@ internal fun scheduleWidgetViews(
     val schedule = preview?.schedule ?: store.read()
     val date = preview?.date ?: id?.let { store.selectedDate(it, today) } ?: today
     val day = WeekDay.of(date)
-    val locale = context.resources.configuration.locales[0]
+    val locale = context.studioDateLocale
     val use24Hours = uses24HourClock(context, SettingsStore(context).read().clock)
     val layout = scheduleLayout(width, height, style.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty())
     val events = schedule.eventsOn(day)
     val rows = scheduleRows(events.size, layout.eventsHeight, layout.rowHeight)
     val dateText = date.format(DateTimeFormatter.ofPattern(if (layout.shortDate) "dd.MM" else "d MMMM", locale))
-    val heading = if (layout.showsWeek) "${day.label}, $dateText"
-        else "${if (layout.shortDate) day.compact else day.label}\n$dateText"
+    val heading = if (layout.showsWeek) "${context.getString(day.label)}, $dateText"
+        else "${context.getString(if (layout.shortDate) day.compact else day.label)}\n$dateText"
 
     return RemoteViews(context.packageName, R.layout.widget_schedule).apply {
         show(R.id.glass, surface != null)
@@ -65,7 +65,7 @@ internal fun scheduleWidgetViews(
         setViewPadding(R.id.schedule_layout, horizontal, vertical, horizontal, vertical)
         setViewLayoutHeight(R.id.schedule_header, layout.headerHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
         text(R.id.schedule_date, heading, style.ink, layout.dateSize, Gravity.CENTER, style.font)
-        setContentDescription(R.id.schedule_date, "${day.label}, $dateText. Выбрать день")
+        setContentDescription(R.id.schedule_date, context.getString(R.string.pick_day_description, context.getString(day.label), dateText))
         show(R.id.schedule_previous, !layout.showsWeek)
         show(R.id.schedule_next, !layout.showsWeek)
         if (!layout.showsWeek) {
@@ -74,8 +74,8 @@ internal fun scheduleWidgetViews(
             setViewLayoutWidth(R.id.schedule_next, touchWidth, TypedValue.COMPLEX_UNIT_DIP)
             text(R.id.schedule_previous, "‹", style.ink, 17, Gravity.CENTER, style.font)
             text(R.id.schedule_next, "›", style.ink, 17, Gravity.CENTER, style.font)
-            setContentDescription(R.id.schedule_previous, "Предыдущий день")
-            setContentDescription(R.id.schedule_next, "Следующий день")
+            setContentDescription(R.id.schedule_previous, context.getString(R.string.previous_day))
+            setContentDescription(R.id.schedule_next, context.getString(R.string.next_day))
             if (id != null) {
                 setOnClickPendingIntent(R.id.schedule_previous, scheduleAction(context, id, step = -1))
                 setOnClickPendingIntent(R.id.schedule_next, scheduleAction(context, id, step = 1))
@@ -88,11 +88,11 @@ internal fun scheduleWidgetViews(
             WeekDay.entries.forEach { option ->
                 val candidate = option.inWeekOf(date)
                 val cell = RemoteViews(context.packageName, R.layout.widget_schedule_cell).apply {
-                    text(R.id.schedule_day, option.compact, style.ink, 12, Gravity.CENTER, style.font)
+                    text(R.id.schedule_day, context.getString(option.compact), style.ink, 12, Gravity.CENTER, style.font)
                     if (candidate == date) {
                         setInt(R.id.schedule_day, "setBackgroundResource", R.drawable.schedule_selected_day)
                     }
-                    setContentDescription(R.id.schedule_day, option.label)
+                    setContentDescription(R.id.schedule_day, context.getString(option.label))
                     if (id != null) setOnClickPendingIntent(R.id.schedule_day, scheduleAction(context, id, date = candidate))
                 }
                 addView(R.id.schedule_week, cell)
@@ -101,7 +101,7 @@ internal fun scheduleWidgetViews(
 
         removeAllViews(R.id.schedule_events)
         if (events.isEmpty()) {
-            addView(R.id.schedule_events, scheduleMessage(context, style, "Нет событий", layout.eventSize, layout.rowHeight))
+            addView(R.id.schedule_events, scheduleMessage(context, style, context.getString(R.string.no_events), layout.eventSize, layout.rowHeight))
         }
         events.take(rows.shown).forEach { event ->
             val eventTime = scheduleTime(event, use24Hours, locale)
@@ -113,14 +113,14 @@ internal fun scheduleWidgetViews(
                 setInt(R.id.event_indicator, "setColorFilter", event.tint.color ?: style.ink)
                 text(R.id.event_time, eventTime, style.ink, layout.eventSize, Gravity.START, style.font)
                 text(R.id.event_label, label, style.ink, layout.eventSize, Gravity.START, style.font)
-                setContentDescription(R.id.schedule_event, if (event.isDone(date)) "$eventTime, ${event.text}, выполнено"
+                setContentDescription(R.id.schedule_event, if (event.isDone(date)) context.getString(R.string.completed_event_description, eventTime, event.text)
                     else "$eventTime, ${event.text}")
                 if (id != null) setOnClickPendingIntent(R.id.schedule_event, scheduleAction(context, id, date, eventId = event.id))
             }
             addView(R.id.schedule_events, row)
         }
         if (rows.hidden > 0) {
-            val row = scheduleMessage(context, style, moreEventsLabel(rows.hidden), layout.eventSize, layout.rowHeight)
+            val row = scheduleMessage(context, style, context.resources.getQuantityString(R.plurals.more_events, rows.hidden, rows.hidden), layout.eventSize, layout.rowHeight)
             if (id != null) row.setOnClickPendingIntent(R.id.line, widgetEditorIntent(context, id))
             addView(R.id.schedule_events, row)
         }

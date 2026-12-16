@@ -1,5 +1,6 @@
 package io.github.kenny322.mono
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
@@ -57,39 +58,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
+import androidx.compose.ui.platform.LocalContext
 
-internal enum class StudioSection(val label: String) {
-    CATALOG("Шаблоны"), WIDGETS("Виджеты"), RECORDS("Записи")
+internal enum class StudioSection(val label: Int) {
+    CATALOG(R.string.templates), WIDGETS(R.string.widgets), RECORDS(R.string.entries)
 }
 
 private data class StudioTemplate(
-    val label: String, val style: WidgetStyle, val art: StudioPhoto? = null,
+    val label: Int, val style: WidgetStyle, val art: StudioPhoto? = null,
     val tone: Color = Color(0xFF252720)
 )
 
 private val gallery = listOf(
-    StudioTemplate("Орбита", WidgetStyle.fresh(WidgetKind.CLOCK).copy(
+    StudioTemplate(R.string.orbit, WidgetStyle.fresh(WidgetKind.CLOCK).copy(
         font = WidgetFont.SERIF, photos = listOf(StudioPhoto.NIGHT.key), photoShade = 42, border = false
     ), StudioPhoto.NIGHT),
-    StudioTemplate("Погода", WidgetStyle.fresh(WidgetKind.WEATHER).copy(
+    StudioTemplate(R.string.weather, WidgetStyle.fresh(WidgetKind.WEATHER).copy(
         backdrop = Backdrop.SOLID, background = 0xFF3F5E76.toInt(), opacity = 100, border = false
     ), tone = Color(0xFF3F5E76)),
-    StudioTemplate("Календарь", WidgetStyle.fresh(WidgetKind.CALENDAR).copy(
+    StudioTemplate(R.string.calendar, WidgetStyle.fresh(WidgetKind.CALENDAR).copy(
         font = WidgetFont.SERIF, backdrop = Backdrop.SOLID, background = 0xFFF0EAE0.toInt(),
         opacity = 100, ink = 0xFF302D2A.toInt(), border = false
     ), tone = Color(0xFFF0EAE0)),
-    StudioTemplate("Фото виджет", WidgetStyle.fresh(WidgetKind.PHOTO).copy(
+    StudioTemplate(R.string.photo_widget, WidgetStyle.fresh(WidgetKind.PHOTO).copy(
         photos = StudioPhoto.photoWidget.map { it.key }, backdrop = Backdrop.CLEAR
     ), StudioPhoto.PEAKS),
-    StudioTemplate("Планы", WidgetStyle.fresh(WidgetKind.PLAN).copy(
+    StudioTemplate(R.string.plans, WidgetStyle.fresh(WidgetKind.PLAN).copy(
         backdrop = Backdrop.SOLID, background = 0xFFEBE5D4.toInt(), ink = 0xFF323129.toInt(), opacity = 100
     ), tone = Color(0xFFE8E1D0)),
-    StudioTemplate("Заметки", WidgetStyle.fresh(WidgetKind.NOTE).copy(
+    StudioTemplate(R.string.notes, WidgetStyle.fresh(WidgetKind.NOTE).copy(
         font = WidgetFont.MONO, backdrop = Backdrop.SOLID, background = 0xFF2D3937.toInt(), opacity = 100
     ), tone = Color(0xFF303C3A)),
-    StudioTemplate("Расписание", WidgetStyle.fresh(WidgetKind.SCHEDULE), tone = Color(0xFF353638)),
-    StudioTemplate("Панель", WidgetStyle.fresh(WidgetKind.BOARD).copy(
+    StudioTemplate(R.string.schedule, WidgetStyle.fresh(WidgetKind.SCHEDULE), tone = Color(0xFF353638)),
+    StudioTemplate(R.string.dashboard_template, WidgetStyle.fresh(WidgetKind.BOARD).copy(
         photos = listOf(StudioPhoto.NIGHT.key), photoShade = 58, progress = true
     ), StudioPhoto.NIGHT, Color(0xFF30343A))
 )
@@ -99,12 +100,12 @@ internal fun StudioHeader(title: String, light: Boolean, toggleTheme: () -> Unit
     settings: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (back != null) TextButton(onClick = back) { Text("‹ Назад") }
+        if (back != null) TextButton(onClick = back) { Text(stringResource(R.string.back)) }
         Text(title, Modifier.weight(1f).padding(start = 10.dp), fontFamily = FontFamily.Serif,
             fontSize = if (back == null) 32.sp else 24.sp, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         ThemeToggle(light, toggleTheme)
-        if (settings != null) TextButton(onClick = settings) { Text("Настройки") }
+        if (settings != null) TextButton(onClick = settings) { Text(stringResource(R.string.settings)) }
     }
 }
 
@@ -113,9 +114,8 @@ private fun ThemeToggle(light: Boolean, toggleTheme: () -> Unit) {
     val transition = updateTransition(light, label = "Тема MONO")
     val solar by transition.animateFloat(transitionSpec = { tween(200) }, label = "Солнце") { if (it) 1f else 0f }
     val color = MaterialTheme.colorScheme.onSurface
-    IconButton(onClick = toggleTheme, modifier = Modifier.semantics {
-        contentDescription = if (light) "Включить тёмную тему" else "Включить светлую тему"
-    }) {
+    val description = stringResource(if (light) R.string.switch_dark else R.string.switch_light)
+    IconButton(onClick = toggleTheme, modifier = Modifier.semantics { contentDescription = description }) {
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_weather_clear), null, Modifier.graphicsLayer {
                 alpha = solar
@@ -164,7 +164,7 @@ internal fun StudioHome(
                             StudioSection.CATALOG -> "▦"
                             StudioSection.WIDGETS -> "▣"
                             StudioSection.RECORDS -> "≡"
-                        }, fontSize = 21.sp) }, label = { Text(tab.label) }
+                        }, fontSize = 21.sp) }, label = { Text(stringResource(tab.label)) }
                     )
                 }
             }
@@ -176,7 +176,7 @@ internal fun StudioHome(
             }.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(section.label, fontFamily = FontFamily.Serif, fontSize = 31.sp)
+            Text(stringResource(section.label), fontFamily = FontFamily.Serif, fontSize = 31.sp)
             when (section) {
                 StudioSection.CATALOG -> {
                     gallery.chunked(2).forEach { row ->
@@ -190,35 +190,35 @@ internal fun StudioHome(
                             if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
-                    if (presets.isNotEmpty()) Text("Мои шаблоны", style = MaterialTheme.typography.titleLarge)
+                    if (presets.isNotEmpty()) Text(stringResource(R.string.my_templates), style = MaterialTheme.typography.titleLarge)
                     presets.forEach { (key, style) ->
                         GlassPanel {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(style.kind.title, Modifier.weight(1f))
-                                TextButton(onClick = { onNew(style) }) { Text("Открыть") }
-                                TextButton(onClick = { onRemovePreset(key) }) { Text("Удалить") }
+                                Text(stringResource(style.kind.title), Modifier.weight(1f))
+                                TextButton(onClick = { onNew(style) }) { Text(stringResource(R.string.open)) }
+                                TextButton(onClick = { onRemovePreset(key) }) { Text(stringResource(R.string.delete)) }
                             }
                         }
                     }
                 }
                 StudioSection.WIDGETS -> {
                     if (installed.isEmpty()) GlassPanel {
-                        Text("На рабочем столе пока нет виджетов MONO.")
-                        TextButton(onClick = { setSection(StudioSection.CATALOG) }) { Text("Выбрать шаблон") }
+                        Text(stringResource(R.string.no_installed_widgets))
+                        TextButton(onClick = { setSection(StudioSection.CATALOG) }) { Text(stringResource(R.string.choose_template)) }
                     }
                     installed.forEach { (id, style) ->
                         GlassPanel {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onOpen(id) }
                                     .padding(vertical = 8.dp)) {
-                                    Text(style.kind.title, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(style.kind.title), fontWeight = FontWeight.SemiBold)
                                     val background = style.photo?.let { key ->
-                                        StudioPhoto.entries.find { it.key == key }?.title ?: "Фото из галереи"
-                                    } ?: style.backdrop.title
-                                    Text("${style.format.title} · $background",
+                                        StudioPhoto.entries.find { it.key == key }?.let { stringResource(it.title) } ?: stringResource(R.string.gallery_photo)
+                                    } ?: stringResource(style.backdrop.title)
+                                    Text("${stringResource(style.format.title)} · $background",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                TextButton(onClick = { removeCandidate = id }) { Text("Удалить") }
+                                TextButton(onClick = { removeCandidate = id }) { Text(stringResource(R.string.delete)) }
                             }
                         }
                     }
@@ -231,12 +231,12 @@ internal fun StudioHome(
     if (candidate != null) {
         AlertDialog(
             onDismissRequest = { removeCandidate = null },
-            title = { Text("Удалить виджет с рабочего стола?") },
-            text = { Text("Виджет «${candidate.second.kind.title}» будет удалён. Заметки и списки в разделе «Записи» сохранятся.") },
+            title = { Text(stringResource(R.string.remove_widget_title)) },
+            text = { Text(stringResource(R.string.remove_widget_body, stringResource(candidate.second.kind.title))) },
             confirmButton = {
-                TextButton(onClick = { removeCandidate = null; onRemoveWidget(candidate.first) }) { Text("Удалить") }
+                TextButton(onClick = { removeCandidate = null; onRemoveWidget(candidate.first) }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { removeCandidate = null }) { Text("Отмена") } }
+            dismissButton = { TextButton(onClick = { removeCandidate = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 
@@ -259,46 +259,46 @@ private fun TemplateCard(template: StudioTemplate, modifier: Modifier, open: () 
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 when (template.style.kind) {
                     WidgetKind.WEATHER -> {
-                        Text("Москва", color = ink, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.moscow), color = ink, style = MaterialTheme.typography.labelLarge)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("−5°", color = ink, fontSize = 34.sp)
                             Icon(painterResource(WeatherSign.CLOUD.icon), null, Modifier.size(24.dp), tint = Color.White)
                         }
-                        Text("Облачно", color = ink, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.cloudy), color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     WidgetKind.CALENDAR -> {
                         val today = LocalDate.now()
-                        val weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.forLanguageTag("ru"))
+                        val weekday = today.dayOfWeek.getDisplayName(TextStyle.FULL, LocalContext.current.studioDateLocale)
                         Text(weekday.replaceFirstChar { it.uppercase() }, color = ink, style = MaterialTheme.typography.labelLarge)
                         Text(today.dayOfMonth.toString(), color = ink, fontSize = 39.sp, fontFamily = FontFamily.Serif)
-                        Text(today.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag("ru")),
+                        Text(today.month.getDisplayName(TextStyle.FULL_STANDALONE, LocalContext.current.studioDateLocale),
                             color = ink, style = MaterialTheme.typography.labelMedium)
                     }
                     WidgetKind.CLOCK, WidgetKind.BOARD -> {
                         Text("09:32", color = ink, fontFamily = FontFamily.Serif, fontSize = 34.sp)
-                        Text(if (template.style.kind == WidgetKind.BOARD) "Дата · заряд" else "Время и дата",
+                        Text(if (template.style.kind == WidgetKind.BOARD) stringResource(R.string.dashboard_caption) else stringResource(R.string.time_and_date),
                             color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     WidgetKind.PLAN -> {
-                        Text("Планы", color = ink, style = MaterialTheme.typography.titleMedium)
-                        Text("○  Доделать эскиз", color = ink, style = MaterialTheme.typography.bodySmall)
-                        Text("✓  Прогулка", color = ink, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.plans), color = ink, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.sample_plan_open), color = ink, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.sample_plan_done), color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     WidgetKind.NOTE -> {
-                        Text("Заметки", color = ink, style = MaterialTheme.typography.titleMedium)
-                        Text("Мысли и идеи", color = ink, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.notes), color = ink, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.sample_note), color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     WidgetKind.SCHEDULE -> {
-                        Text("Пн · Расписание", color = ink, style = MaterialTheme.typography.titleMedium)
-                        Text("09:00  Учёба", color = ink, style = MaterialTheme.typography.bodySmall)
-                        Text("16:30  Встреча", color = ink, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.sample_schedule_title), color = ink, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.sample_schedule_morning), color = ink, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.sample_schedule_afternoon), color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     WidgetKind.PHOTO -> Unit
                 }
             }
         }
-        Text(template.label, modifier = Modifier.padding(start = 2.dp), fontWeight = FontWeight.SemiBold)
-        Text(template.style.kind.description, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
+        Text(stringResource(template.label), modifier = Modifier.padding(start = 2.dp), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(template.style.kind.description), modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

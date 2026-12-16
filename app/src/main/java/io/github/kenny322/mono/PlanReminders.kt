@@ -142,8 +142,9 @@ private class PlanReminders(private val context: Context) {
         if (!isReminderDue(plan, time, delivered.getLong(key.tag, 0), System.currentTimeMillis())) return@synchronized false
         if (!planNotificationsEnabled(context)) return@synchronized false
 
+        val localized = SettingsStore(context).language().applyTo(context)
         notifications.createNotificationChannel(NotificationChannel(
-            PLAN_REMINDER_CHANNEL, "Напоминания о планах", NotificationManager.IMPORTANCE_DEFAULT
+            PLAN_REMINDER_CHANNEL, localized.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT
         ))
         val content = Intent(context, MainActivity::class.java).setData(key.uri())
             .putExtra(EXTRA_PLAN_RECORD, key.recordId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -151,7 +152,7 @@ private class PlanReminders(private val context: Context) {
         val notification = Notification.Builder(context, PLAN_REMINDER_CHANNEL)
             .setSmallIcon(R.drawable.ic_plan_bell)
             .setContentTitle(plan.text)
-            .setContentText("Напоминание о плане")
+            .setContentText(localized.getString(R.string.reminder_notification))
             .setStyle(Notification.BigTextStyle().bigText(plan.text))
             .setContentIntent(open)
             .setAutoCancel(true)

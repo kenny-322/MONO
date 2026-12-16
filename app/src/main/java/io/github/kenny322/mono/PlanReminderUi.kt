@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,8 +33,9 @@ import java.time.ZonedDateTime
 internal fun PlanReminderLabel(time: Long) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(painterResource(R.drawable.ic_plan_bell), "Напоминание", Modifier.size(14.dp), tint = ink)
-        Text(planReminderLabel(time), style = MaterialTheme.typography.bodySmall, color = ink)
+        Icon(painterResource(R.drawable.ic_plan_bell), stringResource(R.string.reminder), Modifier.size(14.dp), tint = ink)
+        Text(planReminderLabel(time, locale = LocalContext.current.studioDateLocale,
+            todayLabel = stringResource(R.string.today), tomorrowLabel = stringResource(R.string.tomorrow)), style = MaterialTheme.typography.bodySmall, color = ink)
     }
 }
 
@@ -46,14 +48,14 @@ internal fun PlanReminderField(value: Long?, enabled: Boolean = true, change: (L
             if (value == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(painterResource(R.drawable.ic_plan_bell), null, Modifier.size(16.dp))
-                    Text("Напоминание")
+                    Text(stringResource(R.string.reminder))
                 }
             } else {
                 PlanReminderLabel(value)
             }
         }
         if (value != null) {
-            TextButton(onClick = { change(null) }) { Text("Убрать") }
+            TextButton(onClick = { change(null) }) { Text(stringResource(R.string.remove)) }
         }
     }
 }
@@ -67,18 +69,18 @@ internal fun PlanReminderAccess(revision: Int) {
     }
     when {
         !access.first -> Column {
-            Text("Разреши уведомления, чтобы получить напоминание.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.reminder_notifications_help), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 openReminderSettings(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-            }) { Text("Настройки уведомлений") }
+            }) { Text(stringResource(R.string.notification_settings)) }
         }
         !access.second -> Column {
-            Text("Для точного времени разреши будильники и напоминания.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.reminder_exact_help), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = {
                 openReminderSettings(context, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                     Uri.fromParts("package", context.packageName, null)))
-            }) { Text("Разрешить точное время") }
+            }) { Text(stringResource(R.string.allow_exact_reminders)) }
         }
     }
 }
@@ -100,7 +102,7 @@ private fun pickPlanReminder(context: Context, value: Long?, select: (Long) -> U
         TimePickerDialog(context, { _, hour, minute ->
             val time = date.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
             if (time > System.currentTimeMillis()) select(time)
-            else Toast.makeText(context, "Выбери время в будущем.", Toast.LENGTH_SHORT).show()
+            else Toast.makeText(context, context.getString(R.string.pick_future_time), Toast.LENGTH_SHORT).show()
         }, start.hour, start.minute, true).show()
     }, start.year, start.monthValue - 1, start.dayOfMonth)
     picker.datePicker.minDate = now.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
