@@ -34,6 +34,7 @@ internal enum class StudioPhoto(val key: String, val title: String, val drawable
         fun backgrounds(kind: WidgetKind): List<StudioPhoto> = when (kind) {
             WidgetKind.CLOCK -> listOf(NIGHT, DAWN, CLOUDS, MIST, DUNES)
             WidgetKind.WEATHER -> listOf(CLOUDS, DAWN, PEAKS, COAST, MIST)
+            WidgetKind.SCHEDULE -> listOf(MIST, CLOUDS, LAKE, RIDGE, DUNES)
             WidgetKind.CALENDAR -> listOf(DAWN, BLOSSOM, MEADOW, PEAKS, LAKE)
             WidgetKind.PLAN -> listOf(MIST, DEW, LAKE, DUNES, CLOUDS)
             WidgetKind.NOTE -> listOf(BLOSSOM, MEADOW, DEW, DAWN, LAKE)

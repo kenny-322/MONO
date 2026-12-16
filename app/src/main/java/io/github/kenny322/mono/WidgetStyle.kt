@@ -12,6 +12,7 @@ internal enum class WidgetKind(val title: String, val symbol: String, val descri
     CLOCK("Часы", "◷", "Время и дата"),
     PLAN("Планы", "✓", "Задачи с отметками"),
     NOTE("Заметки", "≡", "Текст на рабочем столе"),
+    SCHEDULE("Расписание", "▤", "События по дням недели"),
     CALENDAR("Календарь", "▦", "День недели, дата и месяц"),
     PHOTO("Фото виджет", "▧", "Любимый кадр"),
     WEATHER("Погода", "☁", "Сейчас и на неделе"),
@@ -77,6 +78,7 @@ internal data class WidgetStyle(
     val title: String = "",
     val note: String = "",
     val tasks: List<PlanItem> = emptyList(),
+    val schedule: WeekSchedule = WeekSchedule(),
     val photos: List<String> = emptyList(),
     val photoEnabled: Boolean = true,
     val photoFit: PhotoFit = PhotoFit.FILL,
@@ -86,8 +88,9 @@ internal data class WidgetStyle(
     val font: WidgetFont = WidgetFont.SYSTEM,
     val recordId: String? = null
 ) {
-    val displayTitle get() = if (kind == WidgetKind.PLAN && title == "План на сегодня") kind.title
-        else title.ifBlank { kind.title }
+    val displayTitle get() = if (kind == WidgetKind.PLAN) {
+        title.takeUnless { it.isBlank() || it == "План на сегодня" } ?: tasks.firstOrNull()?.text ?: kind.title
+    } else title.ifBlank { kind.title }
     val showsDate get() = calendar && kind in dateKinds
     val hasWeather get() = kind == WidgetKind.WEATHER || (clockWeather && kind in clockKinds)
     val photo get() = if (photoEnabled) photos.firstOrNull() else null
@@ -121,6 +124,7 @@ internal data class WidgetStyle(
         .put("title", title).put("note", note).put("photos", JSONArray(photos)).put("photoFit", photoFit.name)
         .put("photoEnabled", photoEnabled).put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
         .put("font", font.name).put("recordId", recordId)
+        .put("schedule", if (kind == WidgetKind.SCHEDULE) schedule.json() else null)
         .put("tasks", JSONArray().apply {
             tasks.forEach { put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) }
         }).toString()
@@ -128,6 +132,9 @@ internal data class WidgetStyle(
     companion object {
         fun fresh(kind: WidgetKind) = when (kind) {
             WidgetKind.CLOCK -> WidgetStyle()
+            WidgetKind.SCHEDULE -> WidgetStyle(kind = kind, clock = false, calendar = false,
+                backdrop = Backdrop.SOLID, opacity = 100, background = 0xFF353638.toInt(), ink = 0xFFE0E0DE.toInt(),
+                border = false, radius = 20, format = WidgetSize.LARGE)
             WidgetKind.CALENDAR -> WidgetStyle(kind = kind, clock = false, monthGrid = true, format = WidgetSize.LARGE)
             WidgetKind.PHOTO -> WidgetStyle(kind = kind, clock = false, calendar = false, border = false, format = WidgetSize.SMALL)
             WidgetKind.WEATHER -> WidgetStyle(kind = kind, clock = false, calendar = false, format = WidgetSize.LARGE)
@@ -145,7 +152,9 @@ internal data class WidgetStyle(
             }
             val items = json.optJSONArray("tasks") ?: JSONArray()
             return base.copy(
-                backdrop = json.enum("backdrop", if (json.optBoolean("glass", true)) Backdrop.GLASS else Backdrop.CLEAR),
+                backdrop = json.enum("backdrop", if (json.has("glass")) {
+                    if (json.optBoolean("glass")) Backdrop.GLASS else Backdrop.CLEAR
+                } else base.backdrop),
                 opacity = json.optInt("opacity", base.opacity).coerceIn(0, 100),
                 radius = json.optInt("radius", base.radius).coerceIn(0, 42),
                 size = json.optInt("size", base.size).coerceIn(24, 100),
@@ -173,6 +182,7 @@ internal data class WidgetStyle(
                         if (id.isBlank() || text.isBlank()) null else PlanItem(id, text, it.optBoolean("done"))
                     }
                 },
+                schedule = WeekSchedule.read(json.optJSONObject("schedule")),
                 photos = json.optJSONArray("photos")?.let { array ->
                     (0 until minOf(array.length(), 12)).mapNotNull { i -> array.optString(i).takeIf(::isPhotoKey) }
                 } ?: listOfNotNull(json.optString("photo").takeIf(::isPhotoKey)),

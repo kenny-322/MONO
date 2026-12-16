@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -87,6 +88,7 @@ private val gallery = listOf(
     StudioTemplate("Заметки", WidgetStyle.fresh(WidgetKind.NOTE).copy(
         font = WidgetFont.MONO, backdrop = Backdrop.SOLID, background = 0xFF2D3937.toInt(), opacity = 100
     ), tone = Color(0xFF303C3A)),
+    StudioTemplate("Расписание", WidgetStyle.fresh(WidgetKind.SCHEDULE), tone = Color(0xFF353638)),
     StudioTemplate("Панель", WidgetStyle.fresh(WidgetKind.BOARD).copy(
         photos = listOf(StudioPhoto.NIGHT.key), photoShade = 58, progress = true
     ), StudioPhoto.NIGHT, Color(0xFF30343A))
@@ -135,7 +137,7 @@ private fun ThemeToggle(light: Boolean, toggleTheme: () -> Unit) {
 internal fun StudioHome(
     section: StudioSection, setSection: (StudioSection) -> Unit, light: Boolean, toggleTheme: () -> Unit,
     settings: () -> Unit, installed: List<Pair<Int, WidgetStyle>>, presets: List<Pair<String, WidgetStyle>>,
-    records: List<StudioRecord>, showRecord: (StudioRecord) -> Unit, createRecord: (WidgetKind) -> Unit,
+    records: List<StudioRecord>, showRecord: (StudioRecord) -> Unit, createNote: () -> Unit, addPlan: (String) -> Unit,
     onNew: (WidgetStyle) -> Unit, onOpen: (Int) -> Unit, onRemoveWidget: (Int) -> Unit, onRemovePreset: (String) -> Unit
 ) {
     var removeCandidate by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -143,6 +145,7 @@ internal fun StudioHome(
     LaunchedEffect(Unit) { reveal = true }
     val entrance by animateFloatAsState(if (reveal) 1f else 0f, tween(220), label = "Появление студии")
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = {
@@ -215,7 +218,7 @@ internal fun StudioHome(
                         }
                     }
                 }
-                StudioSection.RECORDS -> RecordsList(records, showRecord, createRecord)
+                StudioSection.RECORDS -> RecordsList(records, showRecord, createNote, addPlan)
             }
         }
     }
@@ -279,6 +282,17 @@ private fun TemplateCard(template: StudioTemplate, modifier: Modifier, open: () 
                     WidgetKind.NOTE -> {
                         Text("Заметки", color = ink, style = MaterialTheme.typography.titleMedium)
                         Text("Мысли и идеи", color = ink, style = MaterialTheme.typography.bodySmall)
+                    }
+                    WidgetKind.SCHEDULE -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        WeekDay.entries.take(5).forEach { day ->
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(day.compact, color = ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                val event = scheduleSample[day]?.firstOrNull()
+                                if (event != null) {
+                                    Text(event.text, color = ink, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
                     }
                     WidgetKind.PHOTO -> Unit
                 }

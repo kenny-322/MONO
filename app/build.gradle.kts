@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.kenny322.mono"
         minSdk = 31
         targetSdk = 35
-        versionCode = providers.environmentVariable("MONO_VERSION_CODE").orElse("6").get().toInt()
-        versionName = providers.environmentVariable("MONO_VERSION_NAME").orElse("0.3.2").get()
+        versionCode = providers.environmentVariable("MONO_VERSION_CODE").orElse("7").get().toInt()
+        versionName = providers.environmentVariable("MONO_VERSION_NAME").orElse("0.4.0").get()
     }
 
     signingConfigs {

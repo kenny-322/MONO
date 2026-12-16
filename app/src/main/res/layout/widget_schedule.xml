@@ -1,0 +1,108 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/glass"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+    <LinearLayout
+        android:id="@+id/schedule_grid"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+        <LinearLayout
+            android:id="@+id/schedule_mon"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+        <ImageView
+            android:id="@+id/schedule_divider_tue"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:background="#22FFFFFF" />
+        <LinearLayout
+            android:id="@+id/schedule_tue"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+        <ImageView
+            android:id="@+id/schedule_divider_wed"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:background="#22FFFFFF" />
+        <LinearLayout
+            android:id="@+id/schedule_wed"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+        <ImageView
+            android:id="@+id/schedule_divider_thu"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:background="#22FFFFFF" />
+        <LinearLayout
+            android:id="@+id/schedule_thu"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+        <ImageView
+            android:id="@+id/schedule_divider_fri"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:background="#22FFFFFF" />
+        <LinearLayout
+            android:id="@+id/schedule_fri"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+        <ImageView
+            android:id="@+id/schedule_divider_sat"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:background="#22FFFFFF" />
+        <LinearLayout
+            android:id="@+id/schedule_sat"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+        <ImageView
+            android:id="@+id/schedule_divider_sun"
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:background="#22FFFFFF" />
+        <LinearLayout
+            android:id="@+id/schedule_sun"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/photo_caption"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="6dp"
+        android:background="#AA1A1B1F"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="3dp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="10sp"
+        android:visibility="gone" />
+</FrameLayout>

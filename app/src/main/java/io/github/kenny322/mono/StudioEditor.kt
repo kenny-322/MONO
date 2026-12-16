@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -144,7 +145,7 @@ internal fun StudioEditor(
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.background(studioBackground()),
+        modifier = Modifier.background(studioBackground()).imePadding(),
         topBar = {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.statusBars)) {
@@ -166,61 +167,74 @@ internal fun StudioEditor(
             }
         }
     ) { insets ->
-        Column(
-            Modifier.fillMaxSize().padding(insets).verticalScroll(scroll)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(previewBackdrop(light)).padding(horizontal = 8.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center) {
-                val width = minOf(previewSize.width, maxWidth.value.roundToInt())
-                if (style.kind == WidgetKind.PHOTO && style.photo == null) {
-                    Box(Modifier.width(width.dp).height(previewSize.height.dp), contentAlignment = Alignment.Center) {
-                        Text("Выбери фото", color = if (light) Color(0xFF22232A) else Color(0xFFEDEDF0))
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
+            val maxPreviewHeight = maxHeight * .42f
+            Column(Modifier.fillMaxSize()) {
+                BoxWithConstraints(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(24.dp)).background(previewBackdrop(light))
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val width = minOf(previewSize.width, maxWidth.value.roundToInt())
+                    val scale = (maxPreviewHeight.value / previewSize.height).coerceIn(.1f, 1f)
+                    if (style.kind == WidgetKind.PHOTO && style.photo == null) {
+                        Box(Modifier.width((width * scale).dp).height((previewSize.height * scale).dp),
+                            contentAlignment = Alignment.Center) {
+                            Text("Выбери фото", color = if (light) Color(0xFF22232A) else Color(0xFFEDEDF0))
+                        }
+                    } else {
+                        val preview = if (style.kind == WidgetKind.SCHEDULE && style.schedule.days.all {
+                                style.schedule.eventsOn(it).isEmpty()
+                            }) style.copy(schedule = style.schedule.copy(events = scheduleSample)) else style
+                        LivePreview(preview, width, previewSize.height, scale, settings, previewRevision)
                     }
-                } else {
-                    LivePreview(style, width, previewSize.height, settings, previewRevision)
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (style.kind == WidgetKind.SCHEDULE && style.schedule.days.all {
+                            style.schedule.eventsOn(it).isEmpty()
+                        }) "Пример расписания" else "Предпросмотр", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { light = !light }) { Text(if (light) "Тёмный фон" else "Светлый фон") }
+                }
+                Column(
+                    Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ChoiceRow(WidgetSize.entries, previewSize, WidgetSize::title) {
+                        previewSize = it
+                        if (!editing) change(style.copy(format = it))
+                    }
+                    if (editing) {
+                        Text("Размер установленного виджета меняется на рабочем столе. Здесь можно примерить разные размеры.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    QuickContent(style, records, change)
+                    if (style.hasWeather) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(settings.city.name, Modifier.weight(1f))
+                            TextButton(onClick = chooseCity) { Text("Город") }
+                            TextButton(onClick = refreshWeather) { Text("Обновить") }
+                        }
+                    }
+                    QuickBackground(style, importing, change) {
+                        primaryChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                    if (expanded) {
+                        Text("Оформление", modifier = Modifier.bringIntoViewRequester(advancedAnchor),
+                            style = MaterialTheme.typography.titleLarge)
+                        Appearance(style, change)
+                        AdvancedPhotos(style, importing, change) {
+                            slideshowChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                        if (style.kind !in listOf(WidgetKind.PHOTO, WidgetKind.SCHEDULE)) MiniModules(style, change)
+                        TextButton(
+                            onClick = savePreset,
+                            enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null)
+                        ) { Text("Сохранить как шаблон") }
+                    }
                 }
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Предпросмотр", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { light = !light }) { Text(if (light) "Тёмный фон" else "Светлый фон") }
-            }
-            ChoiceRow(WidgetSize.entries, previewSize, WidgetSize::title) {
-                previewSize = it
-                if (!editing) change(style.copy(format = it))
-            }
-            if (editing) {
-                Text("Размер установленного виджета меняется на рабочем столе. Здесь можно примерить разные размеры.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            QuickContent(style, records, change)
-            if (style.hasWeather) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(settings.city.name, Modifier.weight(1f))
-                    TextButton(onClick = chooseCity) { Text("Город") }
-                    TextButton(onClick = refreshWeather) { Text("Обновить") }
-                }
-            }
-            QuickBackground(style, importing, change) {
-                primaryChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-            if (expanded) {
-                Text("Оформление", modifier = Modifier.bringIntoViewRequester(advancedAnchor),
-                    style = MaterialTheme.typography.titleLarge)
-                Appearance(style, change)
-                AdvancedPhotos(style, importing, change) {
-                    slideshowChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }
-                if (style.kind != WidgetKind.PHOTO) MiniModules(style, change)
-                TextButton(
-                    onClick = savePreset,
-                    enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null)
-                ) { Text("Сохранить как шаблон") }
-            }
-
         }
     }
 }
@@ -231,7 +245,9 @@ private fun previewBackdrop(light: Boolean) = Brush.linearGradient(
 )
 
 @Composable
-private fun LivePreview(style: WidgetStyle, width: Int, height: Int, settings: StudioSettings, revision: Int) {
+private fun LivePreview(
+    style: WidgetStyle, width: Int, height: Int, scale: Float, settings: StudioSettings, revision: Int
+) {
     val context = LocalContext.current
     val result by produceState<RemoteViews?>(null, style, width, height, settings, revision) {
         // Coalesce slider changes before decoding photos or building a new preview surface.
@@ -243,7 +259,7 @@ private fun LivePreview(style: WidgetStyle, width: Int, height: Int, settings: S
     val heightPx = with(density) { height.dp.roundToPx() }
     AndroidView(
         factory = { FrameLayout(it) },
-        modifier = Modifier.width(width.dp).height(height.dp),
+        modifier = Modifier.width((width * scale).dp).height((height * scale).dp),
         update = { host ->
             val views = result
             if (views != null && host.tag !== views) {
@@ -252,6 +268,12 @@ private fun LivePreview(style: WidgetStyle, width: Int, height: Int, settings: S
                 host.addView(widget, FrameLayout.LayoutParams(widthPx, heightPx))
                 host.tag = views
             }
+            host.getChildAt(0)?.apply {
+                pivotX = 0f
+                pivotY = 0f
+                scaleX = scale
+                scaleY = scale
+            }
         }
     )
 }
@@ -259,6 +281,10 @@ private fun LivePreview(style: WidgetStyle, width: Int, height: Int, settings: S
 @Composable
 private fun QuickContent(style: WidgetStyle, records: List<StudioRecord>, change: (WidgetStyle) -> Unit) {
     if (style.kind == WidgetKind.PHOTO || style.kind == WidgetKind.WEATHER) return
+    if (style.kind == WidgetKind.SCHEDULE) {
+        ScheduleFields(style.schedule) { change(style.copy(schedule = it)) }
+        return
+    }
     GlassPanel {
         when (style.kind) {
             WidgetKind.CLOCK, WidgetKind.BOARD -> {

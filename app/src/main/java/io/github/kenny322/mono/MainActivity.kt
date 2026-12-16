@@ -171,7 +171,11 @@ class MainActivity : ComponentActivity() {
                     else -> StudioHome(
                         section, { section = it }, settings.light, toggleTheme, { showSettings = true },
                         remember(installed, revision) { installed.map { it to store.widget(it) } }, presets,
-                        records, openRecord, { openRecord(recordStore.add(it)) },
+                        records, openRecord, createNote = { openRecord(recordStore.add(WidgetKind.NOTE)) },
+                        addPlan = { plan ->
+                            val record = recordStore.add(WidgetKind.PLAN)
+                            saveRecord(record.copy(source = record.source.copy(tasks = listOf(PlanItem.create(plan)))))
+                        },
                         onNew = { editorState = store.resolve(it).serialize() },
                         onOpen = { id -> editingId = id; editorState = store.widget(id).serialize() },
                         onRemoveWidget = { id ->

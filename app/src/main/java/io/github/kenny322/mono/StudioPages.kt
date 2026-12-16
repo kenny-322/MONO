@@ -4,11 +4,14 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -19,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -35,6 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -142,26 +151,33 @@ internal fun CityDialog(current: WeatherCity, close: () -> Unit, choose: (Weathe
 }
 
 @Composable
-internal fun RecordsList(records: List<StudioRecord>, open: (StudioRecord) -> Unit, create: (WidgetKind) -> Unit) {
+internal fun RecordsList(
+    records: List<StudioRecord>, open: (StudioRecord) -> Unit, createNote: () -> Unit, addPlan: (String) -> Unit
+) {
     var plans by rememberSaveable { mutableStateOf(false) }
     val kind = if (plans) WidgetKind.PLAN else WidgetKind.NOTE
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(!plans, { plans = false }, { Text("Заметки") })
         FilterChip(plans, { plans = true }, { Text("Планы") })
     }
-    Button(onClick = { create(kind) }, colors = studioButtonColors()) {
-        Text(if (plans) "Новый список" else "Новая заметка")
+    if (plans) {
+        EntryField("Добавить план", submit = addPlan)
+    } else {
+        Button(onClick = createNote, colors = studioButtonColors()) { Text("Новая заметка") }
     }
     val entries = records.filter { it.kind == kind }
-    if (entries.isEmpty()) Text(if (plans) "Здесь будут списки задач." else "Здесь будут заметки.",
+    if (entries.isEmpty()) Text(if (plans) "Здесь будут планы." else "Здесь будут заметки.",
         color = MaterialTheme.colorScheme.onSurfaceVariant)
     entries.forEach { record ->
         GlassPanel(onClick = { open(record) }) {
-            Text(record.title, style = MaterialTheme.typography.titleMedium)
-            if (record.kind == WidgetKind.PLAN) {
+            val singlePlan = record.source.tasks.singleOrNull().takeIf { record.kind == WidgetKind.PLAN }
+            Text(record.title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textDecoration = if (singlePlan?.done == true) TextDecoration.LineThrough else TextDecoration.None)
+            if (record.kind == WidgetKind.PLAN && record.source.tasks.size > 1) {
                 Text("Выполнено ${record.source.tasks.count { it.done }} из ${record.source.tasks.size}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else if (record.source.note.isNotBlank()) {
+            } else if (record.kind == WidgetKind.NOTE && record.source.note.isNotBlank()) {
                 Text(record.source.note, maxLines = 2, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -177,16 +193,29 @@ internal fun RecordPage(
     var confirm by rememberSaveable { mutableStateOf(false) }
     StudioPage(if (record.kind == WidgetKind.NOTE) "Заметки" else "Планы", light, toggleTheme, close) {
         GlassPanel {
-            OutlinedTextField(style.title, { change(record.copy(source = style.copy(title = it.take(40)))) },
-                label = { Text("Название") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             if (record.kind == WidgetKind.NOTE) {
+                OutlinedTextField(style.title, { change(record.copy(source = style.copy(title = it.take(40)))) },
+                    label = { Text("Название") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(style.note, { change(record.copy(source = style.copy(note = it.take(1600)))) },
                     label = { Text("Заметка") }, modifier = Modifier.fillMaxWidth(), minLines = 6, maxLines = 12)
+            } else if (style.tasks.size <= 1) {
+                val plan = style.tasks.firstOrNull()
+                OutlinedTextField(plan?.text.orEmpty(), { value ->
+                    val updated = plan?.copy(text = value.take(100)) ?: PlanItem.create(value.take(100))
+                    change(record.copy(source = style.copy(tasks = listOf(updated))))
+                }, label = { Text("План") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (plan != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(plan.done, { change(record.copy(source = style.copy(tasks = listOf(plan.copy(done = it))))) })
+                        Text("Выполнено")
+                    }
+                }
             } else {
                 PlanFields(style) { change(record.copy(source = it)) }
             }
         }
-        val hasContent = style.title.isNotBlank() || style.note.isNotBlank() || style.tasks.isNotEmpty()
+        val hasContent = if (record.kind == WidgetKind.PLAN) style.tasks.any { it.text.isNotBlank() }
+            else style.title.isNotBlank() || style.note.isNotBlank()
         Button(onClick = save, enabled = hasContent, colors = studioButtonColors(), modifier = Modifier.fillMaxWidth()) {
             Text("Сохранить")
         }
@@ -203,7 +232,6 @@ internal fun RecordPage(
 
 @Composable
 internal fun PlanFields(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
-    var input by rememberSaveable { mutableStateOf("") }
     style.tasks.forEach { item ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(item.done, { done -> change(style.copy(tasks = style.tasks.map {
@@ -213,18 +241,39 @@ internal fun PlanFields(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
             TextButton(onClick = { change(style.copy(tasks = style.tasks.filterNot { it.id == item.id })) }) { Text("Удалить") }
         }
     }
-    OutlinedTextField(input, { input = it.take(100) }, label = { Text("Новая задача") },
-        singleLine = true, modifier = Modifier.fillMaxWidth())
-    TextButton(onClick = {
-        change(style.copy(tasks = style.tasks + PlanItem.create(input.trim())))
+    EntryField("Добавить план", enabled = style.tasks.size < 30) { text ->
+        change(style.copy(tasks = style.tasks + PlanItem.create(text)))
+    }
+}
+
+@Composable
+internal fun EntryField(label: String, enabled: Boolean = true, submit: (String) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val canAdd = enabled && input.isNotBlank()
+    fun add() {
+        if (!canAdd) return
+        submit(input.trim())
         input = ""
-    }, enabled = input.isNotBlank() && style.tasks.size < 30) { Text("Добавить задачу") }
+    }
+    OutlinedTextField(
+        value = input, onValueChange = { input = it.take(100) },
+        label = { Text(label) }, singleLine = true, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { add() }),
+        trailingIcon = {
+            IconButton(onClick = ::add, enabled = canAdd,
+                modifier = Modifier.semantics { contentDescription = label }) {
+                Text("+", style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    )
 }
 
 @Composable
 private fun StudioPage(title: String, light: Boolean, toggleTheme: () -> Unit, close: () -> Unit,
     content: @Composable () -> Unit) {
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = { Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { StudioHeader(title, light, toggleTheme, close) } }
     ) { insets ->

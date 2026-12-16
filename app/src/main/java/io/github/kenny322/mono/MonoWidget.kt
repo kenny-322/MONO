@@ -109,6 +109,11 @@ class PlanToggleReceiver : BroadcastReceiver() {
         enqueue(goAsync()) {
             val store = StyleStore(context)
             val style = store.widget(id)
+            if (style.kind == WidgetKind.SCHEDULE) {
+                val schedule = style.schedule.toggled(itemId) ?: return@enqueue
+                saveAndRefresh(context, id, style.copy(schedule = schedule))
+                return@enqueue
+            }
             if (style.tasks.none { it.id == itemId }) return@enqueue
             val updated = style.copy(tasks = style.tasks.map {
                 if (it.id == itemId) it.copy(done = !it.done) else it
@@ -301,6 +306,9 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
     val caption = if (settings.photoCaption && shownPhoto != null) {
         listOfNotNull(PhotoFiles(context).date(shownPhoto), style.photoPlace.takeIf(String::isNotBlank)).joinToString(" · ")
     } else ""
+    if (style.kind == WidgetKind.SCHEDULE) {
+        return scheduleWidgetViews(context, style, width, height, id, surface, caption)
+    }
     val weather = if (style.hasWeather) WeatherStore(context).cached(settings.city) else null
     val withClock = style.clock && style.kind in clockKinds
     val withDate = style.showsDate
@@ -425,25 +433,25 @@ internal fun widgetViews(context: Context, style: WidgetStyle, width: Int, heigh
                     setSpan(StrikethroughSpan(), 3, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 } else label
                 val row = line(context, styledLabel, style, gravity, 1)
-                if (id != null) {
-                    val toggle = Intent(context, PlanToggleReceiver::class.java)
-                        .setData(Uri.parse("mono://task/$id/${item.id}"))
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                        .putExtra(EXTRA_TASK, item.id)
-                    row.setOnClickPendingIntent(R.id.line, PendingIntent.getBroadcast(
-                        context, 0, toggle, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    ))
-                }
+                if (id != null) row.setOnClickPendingIntent(R.id.line, eventToggle(context, id, item.id))
                 addView(R.id.body, row)
             }
         }
-        if (id != null) {
-            val edit = Intent(context, MainActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(
-                context, id, edit, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            ))
-        }
+        if (id != null) setOnClickPendingIntent(R.id.widget_root, widgetEditorIntent(context, id))
     }
+}
+
+internal fun eventToggle(context: Context, widgetId: Int, eventId: String): PendingIntent {
+    val intent = Intent(context, PlanToggleReceiver::class.java)
+        .setData(Uri.parse("mono://task/$widgetId/$eventId"))
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+        .putExtra(EXTRA_TASK, eventId)
+    return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+}
+
+internal fun widgetEditorIntent(context: Context, id: Int): PendingIntent {
+    val intent = Intent(context, MainActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+    return PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }
 
 private fun clockSize(context: Context, style: WidgetStyle, use24h: Boolean, width: Int, height: Int): Int {
@@ -502,7 +510,7 @@ private fun compactWeatherViews(context: Context, weather: WeatherReport?, style
     text(R.id.clock_weather_condition, condition, style.ink, 11, Gravity.END, style.font)
 }
 
-private fun RemoteViews.show(id: Int, visible: Boolean) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+internal fun RemoteViews.show(id: Int, visible: Boolean) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
 private fun inFont(text: CharSequence, font: WidgetFont): CharSequence {
     val family = font.family ?: return text
@@ -511,7 +519,7 @@ private fun inFont(text: CharSequence, font: WidgetFont): CharSequence {
     }
 }
 
-private fun RemoteViews.text(
+internal fun RemoteViews.text(
     id: Int, value: CharSequence?, ink: Int, size: Int, gravity: Int, font: WidgetFont = WidgetFont.SYSTEM
 ) {
     if (value != null) setTextViewText(id, inFont(value, font))
