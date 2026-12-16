@@ -74,8 +74,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import java.time.LocalDate
-import java.text.NumberFormat
-import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -170,7 +168,7 @@ internal fun StudioEditor(
                 }
                 Button(
                     onClick = apply, colors = studioButtonColors(),
-                    enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null || style.hasPhotoMotion),
+                    enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null),
                     modifier = Modifier.weight(1f)
                 ) { Text(if (editing) "Сохранить" else "Добавить виджет") }
             }
@@ -187,7 +185,7 @@ internal fun StudioEditor(
                 ) {
                     val width = minOf(previewSize.width, maxWidth.value.roundToInt())
                     val scale = (maxPreviewHeight.value / previewSize.height).coerceIn(.1f, 1f)
-                    if (style.kind == WidgetKind.PHOTO && style.photo == null && !style.hasPhotoMotion) {
+                    if (style.kind == WidgetKind.PHOTO && style.photo == null) {
                         Box(Modifier.width((width * scale).dp).height((previewSize.height * scale).dp),
                             contentAlignment = Alignment.Center) {
                             Text("Выбери фото", color = if (light) Color(0xFF22232A) else Color(0xFFEDEDF0))
@@ -225,7 +223,6 @@ internal fun StudioEditor(
                             TextButton(onClick = refreshWeather) { Text("Обновить") }
                         }
                     }
-                    if (style.kind == WidgetKind.PHOTO) MotionPhotoControls(style, change)
                     QuickBackground(style, importing, change) {
                         primaryChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
@@ -233,21 +230,13 @@ internal fun StudioEditor(
                         Text("Оформление", modifier = Modifier.bringIntoViewRequester(advancedAnchor),
                             style = MaterialTheme.typography.titleLarge)
                         Appearance(style, change)
-                        if (style.hasPhotoMotion) {
-                            GlassPanel {
-                                SettingSlider("Затемнение", style.photoShade, 0..85, "%") {
-                                    change(style.copy(photoShade = it))
-                                }
-                            }
-                        } else {
-                            AdvancedPhotos(style, importing, change) {
-                                slideshowChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }
+                        AdvancedPhotos(style, importing, change) {
+                            slideshowChooser.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                         if (style.kind !in listOf(WidgetKind.PHOTO, WidgetKind.SCHEDULE)) MiniModules(style, change)
                         TextButton(
                             onClick = savePreset,
-                            enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null || style.hasPhotoMotion)
+                            enabled = !importing && (style.kind != WidgetKind.PHOTO || style.photo != null)
                         ) { Text("Сохранить как шаблон") }
                     }
                 }
@@ -336,31 +325,6 @@ private fun QuickContent(style: WidgetStyle, records: List<StudioRecord>, change
 }
 
 @Composable
-private fun MotionPhotoControls(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
-    GlassPanel {
-        Text("Анимация", style = MaterialTheme.typography.titleMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Image(painterResource(R.drawable.motion_surf_00), null,
-                Modifier.width(72.dp).aspectRatio(1.6f).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-            FilterChip(style.hasPhotoMotion, { change(style.copy(motionPhoto = !style.hasPhotoMotion)) },
-                { Text("Серый прибой") })
-        }
-        if (style.hasPhotoMotion) {
-            val speed = remember(style.motionSpeed) {
-                NumberFormat.getNumberInstance(Locale.forLanguageTag("ru")).format(style.motionSpeed / 100.0)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Скорость анимации")
-                Text("$speed×", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Slider(style.motionSpeed.toFloat(), { change(style.copy(motionSpeed = it.roundToInt())) },
-                valueRange = MOTION_MIN_SPEED.toFloat()..MOTION_MAX_SPEED.toFloat(), steps = 6)
-            ChoiceRow(PhotoFit.entries, style.photoFit, PhotoFit::title) { change(style.copy(photoFit = it)) }
-        }
-    }
-}
-
-@Composable
 private fun QuickBackground(style: WidgetStyle, importing: Boolean, change: (WidgetStyle) -> Unit, pick: () -> Unit) {
     GlassPanel {
         Text(if (style.kind == WidgetKind.PHOTO) "Готовые фото" else "Фон",
@@ -376,7 +340,7 @@ private fun QuickBackground(style: WidgetStyle, importing: Boolean, change: (Wid
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             StudioPhoto.backgrounds(style.kind).forEach { photo ->
-                val selected = !style.hasPhotoMotion && style.photo == photo.key
+                val selected = style.photo == photo.key
                 val shape = RoundedCornerShape(12.dp)
                 Column(Modifier.width(90.dp).clip(shape).semantics { this.selected = selected }
                     .clickable(enabled = !importing) { change(style.withMainPhoto(photo.key)) },

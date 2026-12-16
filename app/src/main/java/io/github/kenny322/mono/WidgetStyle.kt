@@ -76,8 +76,6 @@ internal data class WidgetStyle(
     val photos: List<String> = emptyList(),
     val photoEnabled: Boolean = true,
     val photoFit: PhotoFit = PhotoFit.FILL,
-    val motionPhoto: Boolean = false,
-    val motionSpeed: Int = 100,
     val photoShade: Int = 0,
     val photoPlace: String = "",
     val slideshowSince: Long = 0,
@@ -90,11 +88,10 @@ internal data class WidgetStyle(
     val showsDate get() = calendar && kind in dateKinds
     val hasWeather get() = kind == WidgetKind.WEATHER || (clockWeather && kind in clockKinds)
     val photo get() = if (photoEnabled) photos.firstOrNull() else null
-    val hasPhotoMotion get() = kind == WidgetKind.PHOTO && motionPhoto
 
     fun withMainPhoto(key: String): WidgetStyle {
         val rest = if (key in photos) photos.filterNot { it == key } else photos.drop(1)
-        return copy(photos = listOf(key) + rest, photoEnabled = true, slideshowSince = 0, motionPhoto = false)
+        return copy(photos = listOf(key) + rest, photoEnabled = true, slideshowSince = 0)
     }
 
     fun activePhoto(interval: Int): String? {
@@ -120,7 +117,6 @@ internal data class WidgetStyle(
         .put("progress", progress).put("align", align.name).put("format", format.name)
         .put("title", title).put("note", note).put("photos", JSONArray(photos)).put("photoFit", photoFit.name)
         .put("photoEnabled", photoEnabled).put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
-        .put("motionPhoto", motionPhoto).put("motionSpeed", motionSpeed)
         .put("font", font.name).put("recordId", recordId)
         .put("tasks", JSONArray().apply {
             tasks.forEach { put(it.json()) }
@@ -179,8 +175,6 @@ internal data class WidgetStyle(
                     (0 until minOf(array.length(), 12)).mapNotNull { i -> array.optString(i).takeIf(::isPhotoKey) }
                 } ?: listOfNotNull(json.optString("photo").takeIf(::isPhotoKey)),
                 photoEnabled = json.optBoolean("photoEnabled", true),
-                motionPhoto = json.optBoolean("motionPhoto", false),
-                motionSpeed = json.optInt("motionSpeed", 100).coerceIn(MOTION_MIN_SPEED, MOTION_MAX_SPEED),
                 photoFit = json.enum("photoFit", base.photoFit),
                 photoShade = json.optInt("photoShade").coerceIn(0, 85),
                 photoPlace = json.optString("photoPlace").take(55),
