@@ -31,3 +31,5 @@
 ## Wikimedia Commons
 
 «Роса» — [Dew drops on blade of grass in the morning](https://commons.wikimedia.org/wiki/File:Dew_drops_on_blade_of_grass_in_the_morning.jpg), Massimo brizzi, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Встроенная копия уменьшена и перекодирована.
+
+«Серый прибой» — [Ocean waves at Lækjavik beach, Iceland](https://commons.wikimedia.org/wiki/File:Ocean_waves_at_L%C3%A6kjavik_beach,_Iceland.webm), Alexander Grebenkov, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Фрагмент обрезан, переведён в чёрно-белую палитру и подготовлен как зацикленная последовательность кадров.

@@ -217,7 +217,7 @@ private fun enqueue(result: BroadcastReceiver.PendingResult?, callback: () -> Un
 }
 
 private fun needsRefresh(style: WidgetStyle) = style.battery || style.monthGrid ||
-    (style.photoEnabled && style.photos.size > 1) || style.hasWeather
+    (style.photoEnabled && !style.hasPhotoMotion && style.photos.size > 1) || style.hasWeather
 
 private fun scheduleRefresh(context: Context) {
     scheduleDateRefresh(context)
@@ -333,6 +333,7 @@ private fun launcherSizes(options: Bundle): List<SizeF> =
 internal fun widgetViews(
     context: Context, style: WidgetStyle, width: Int, height: Int, id: Int? = null, schedulePreview: SchedulePreview? = null
 ): RemoteViews {
+    if (style.hasPhotoMotion) return motionPhotoViews(context, style, width, height, id)
     val settings = SettingsStore(context).read()
     val shownPhoto = if (settings.background && id != null) style.activePhoto(settings.photoInterval) else style.photo
     val surface = widgetSurface(context, width, height, style, shownPhoto)
