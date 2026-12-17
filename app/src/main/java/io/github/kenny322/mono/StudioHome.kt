@@ -307,7 +307,7 @@ private fun TemplateCard(template: StudioTemplate, modifier: Modifier, open: () 
         }
         Text(
             stringResource(template.label),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             maxLines = 1, overflow = TextOverflow.Ellipsis
         )
