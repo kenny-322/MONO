@@ -20,12 +20,15 @@ internal const val EXTRA_SCHEDULE_DAY_PICKER = "io.github.kenny322.mono.SCHEDULE
 internal const val EXTRA_SCHEDULE_DAY = "io.github.kenny322.mono.SCHEDULE_DAY"
 internal const val EXTRA_SCHEDULE_STEP = "io.github.kenny322.mono.SCHEDULE_STEP"
 internal const val EXTRA_SCHEDULE_EVENT = "io.github.kenny322.mono.SCHEDULE_EVENT"
+internal const val EXTRA_SCHEDULE_OFFSET = "io.github.kenny322.mono.SCHEDULE_OFFSET"
 
 private fun scheduleAction(
-    context: Context, id: Int, date: LocalDate? = null, step: Int = 0, eventId: String? = null
+    context: Context, id: Int, date: LocalDate? = null, step: Int = 0, eventId: String? = null,
+    offset: Int? = null
 ): PendingIntent {
     val action = when {
         eventId != null -> "event/$date/$eventId"
+        offset != null -> "page/$date/$offset"
         step != 0 -> "step/$step"
         else -> "day/$date"
     }
@@ -35,6 +38,7 @@ private fun scheduleAction(
         .putExtra(EXTRA_SCHEDULE_STEP, step)
     if (date != null) intent.putExtra(EXTRA_SCHEDULE_DAY, date.toString())
     if (eventId != null) intent.putExtra(EXTRA_SCHEDULE_EVENT, eventId)
+    if (offset != null) intent.putExtra(EXTRA_SCHEDULE_OFFSET, offset)
     return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }
 
@@ -45,13 +49,14 @@ internal fun scheduleWidgetViews(
     val store = ScheduleStore(context)
     val today = LocalDate.now()
     val schedule = preview?.schedule ?: store.read()
-    val date = preview?.date ?: id?.let { store.selectedDate(it, today) } ?: today
+    val selection = id?.let { store.selection(it, today) }
+    val date = preview?.date ?: selection?.date ?: today
     val day = WeekDay.of(date)
     val locale = context.studioDateLocale
     val use24Hours = uses24HourClock(context, SettingsStore(context).read().clock)
     val layout = scheduleLayout(width, height, style.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty())
     val events = schedule.eventsOn(day)
-    val rows = scheduleRows(events.size, layout.eventsHeight, layout.rowHeight)
+    val page = schedulePage(events.size, layout.eventsHeight, layout.rowHeight, selection?.offset ?: 0)
     val dateText = date.format(DateTimeFormatter.ofPattern(if (layout.shortDate) "dd.MM" else "d MMMM", locale))
     val heading = if (layout.showsWeek) "${context.getString(day.label)}, $dateText"
         else "${context.getString(if (layout.shortDate) day.compact else day.label)}\n$dateText"
@@ -103,13 +108,13 @@ internal fun scheduleWidgetViews(
         if (events.isEmpty()) {
             addView(R.id.schedule_events, scheduleMessage(context, style, context.getString(R.string.no_events), layout.eventSize, layout.rowHeight))
         }
-        events.take(rows.shown).forEach { event ->
+        events.subList(page.start, page.endExclusive).forEach { event ->
             val eventTime = scheduleTime(event, use24Hours, locale)
             val label = if (event.isDone(date)) SpannableString(event.text).apply {
                 setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             } else event.text
             val row = RemoteViews(context.packageName, R.layout.widget_schedule_event).apply {
-                setViewLayoutHeight(R.id.schedule_event, layout.rowHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.schedule_event, page.rowHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
                 setInt(R.id.event_indicator, "setColorFilter", event.tint.color ?: style.ink)
                 text(R.id.event_time, eventTime, style.ink, layout.eventSize, Gravity.START, style.font)
                 text(R.id.event_label, label, style.ink, layout.eventSize, Gravity.START, style.font)
@@ -119,10 +124,15 @@ internal fun scheduleWidgetViews(
             }
             addView(R.id.schedule_events, row)
         }
-        if (rows.hidden > 0) {
-            val row = scheduleMessage(context, style, context.resources.getQuantityString(R.plurals.more_events, rows.hidden, rows.hidden), layout.eventSize, layout.rowHeight)
-            if (id != null) row.setOnClickPendingIntent(R.id.line, widgetEditorIntent(context, id))
-            addView(R.id.schedule_events, row)
+        show(R.id.schedule_next_page, page.nextOffset != null)
+        if (page.nextOffset != null) {
+            setViewLayoutHeight(R.id.schedule_next_page, page.buttonHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            setInt(R.id.schedule_next_page, "setColorFilter", style.ink)
+            val label = if (page.nextOffset == 0) R.string.schedule_first_page else R.string.schedule_next_page
+            setContentDescription(R.id.schedule_next_page, context.getString(label))
+            if (id != null) {
+                setOnClickPendingIntent(R.id.schedule_next_page, scheduleAction(context, id, date, offset = page.nextOffset))
+            }
         }
 
         show(R.id.photo_caption, layout.captionHeight > 0)

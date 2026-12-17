@@ -134,6 +134,7 @@ class ScheduleActionReceiver : BroadcastReceiver() {
         val event = intent.getStringExtra(EXTRA_SCHEDULE_EVENT)
         val day = parseScheduleDate(intent.getStringExtra(EXTRA_SCHEDULE_DAY))
         val step = intent.getIntExtra(EXTRA_SCHEDULE_STEP, 0)
+        val offset = intent.getIntExtra(EXTRA_SCHEDULE_OFFSET, -1)
         enqueue(goAsync()) {
             val style = StyleStore(context).widget(id)
             if (style.kind != WidgetKind.SCHEDULE) return@enqueue
@@ -141,11 +142,17 @@ class ScheduleActionReceiver : BroadcastReceiver() {
             if (event != null && day != null) {
                 if (store.update { it.toggle(event, day) }) refreshWidgets(context) { it.kind == WidgetKind.SCHEDULE }
             } else {
-                val newDate = if (step == -1 || step == 1) store.selectedDate(id).plusDays(step.toLong()) else day
-                if (newDate != null) {
-                    store.select(id, newDate)
-                    updateWidget(context, AppWidgetManager.getInstance(context), id, style)
+                val today = LocalDate.now()
+                val current = store.selection(id, today)
+                val selection = when {
+                    offset >= 0 -> current.copy(offset = offset).takeIf { day == current.date }
+                    step == -1 || step == 1 -> ScheduleSelection(current.date.plusDays(step.toLong()))
+                    day != null -> ScheduleSelection(day)
+                    else -> null
                 }
+                if (selection == null) return@enqueue
+                store.select(id, selection, today)
+                updateWidget(context, AppWidgetManager.getInstance(context), id, style)
             }
         }
     }

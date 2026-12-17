@@ -78,12 +78,29 @@ class WeekScheduleTest {
     }
 
     @Test
-    fun overflowReservesItsOwnRowAndReportsEveryHiddenEvent() {
-        assertEquals(ScheduleRows(3, 0), scheduleRows(3, 60, 20))
-        assertEquals(ScheduleRows(2, 4), scheduleRows(6, 60, 20))
-        assertEquals(ScheduleRows(0, 3), scheduleRows(3, 20, 20))
-        assertEquals(ScheduleRows(0, 0), scheduleRows(0, 60, 20))
+    fun pagesShowEveryEventInOrderAndWrapAfterTheLastPage() {
+        val pages = generateSequence(schedulePage(13, 95, 20, 0)) { page ->
+            page.nextOffset?.takeIf { it > 0 }?.let { schedulePage(13, 95, 20, it) }
+        }.toList()
+
+        assertEquals((0 until 13).toList(), pages.flatMap { it.start until it.endExclusive })
+        assertEquals(5, pages.size)
+        assertEquals(0, pages.last().nextOffset)
+        assertTrue(pages.all { (it.endExclusive - it.start) * it.rowHeight + it.buttonHeight <= 95 })
     }
+
+    @Test
+    fun pageNavigationFitsInShortWidgetsAndDisappearsWhenAllEventsFit() {
+        val compact = scheduleLayout(90, 65, 15, 1f, false)
+        val first = schedulePage(3, compact.eventsHeight, compact.rowHeight, 0)
+        assertEquals(1, first.endExclusive)
+        assertTrue(first.buttonHeight > 0)
+        assertTrue(first.buttonHeight + first.rowHeight <= compact.eventsHeight)
+        assertEquals(SchedulePageSlice(0, 3, 20), schedulePage(3, 60, 20, 12))
+        assertEquals(1, schedulePage(2, 20, 20, 12).start)
+        assertEquals(SchedulePageSlice(0, 0, 20), schedulePage(0, 20, 20, 0))
+    }
+
     @Test
     fun widgetResizingKeepsRoomForTheDateAndShowsTheWeekWhenItFits() {
         val narrow = scheduleLayout(105, 74, 15, 1f, false)

@@ -233,8 +233,6 @@
     <string name="clock_size">Clock size</string>
     <string name="text_size">Text size</string>
     <string name="tomorrow">Tomorrow</string>
-    <plurals name="more_events">
-        <item quantity="one">%1$d more event</item>
-        <item quantity="other">%1$d more events</item>
-    </plurals>
+    <string name="schedule_next_page">Next page of events</string>
+    <string name="schedule_first_page">First page of events</string>
 </resources>

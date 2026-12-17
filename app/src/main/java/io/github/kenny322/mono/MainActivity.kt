@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                             style = style, editing = editing, settings = settings, toggleTheme = toggleTheme,
                             previewRevision = previewRevision, records = records,
                             initialScheduleDate = if (editing && style.kind == WidgetKind.SCHEDULE) {
-                                ScheduleStore(applicationContext).selectedDate(editingId)
+                                ScheduleStore(applicationContext).selection(editingId).date
                             } else LocalDate.now(),
                             startInScheduleDayPicker = externalId == editingId &&
                                 intent.getBooleanExtra(EXTRA_SCHEDULE_DAY_PICKER, false),

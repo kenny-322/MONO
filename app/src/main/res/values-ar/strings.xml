@@ -233,12 +233,6 @@
     <string name="clock_size">حجم الساعة</string>
     <string name="text_size">حجم النص</string>
     <string name="tomorrow">غدًا</string>
-    <plurals name="more_events">
-        <item quantity="zero">لا أحداث إضافية</item>
-        <item quantity="one">حدث إضافي واحد</item>
-        <item quantity="two">حدثان إضافيان</item>
-        <item quantity="few">%1$d أحداث إضافية</item>
-        <item quantity="many">%1$d حدثًا إضافيًا</item>
-        <item quantity="other">%1$d حدث إضافي</item>
-    </plurals>
+    <string name="schedule_next_page">صفحة الأحداث التالية</string>
+    <string name="schedule_first_page">صفحة الأحداث الأولى</string>
 </resources>

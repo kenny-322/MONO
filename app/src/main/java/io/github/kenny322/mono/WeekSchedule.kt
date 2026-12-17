@@ -127,11 +127,3 @@ internal fun parseScheduleDate(value: String?): LocalDate? =
 
 internal fun scheduleTime(event: ScheduleEvent, use24Hours: Boolean, locale: Locale): String =
     event.time.format(DateTimeFormatter.ofPattern(if (use24Hours) "HH:mm" else "h:mm a", locale))
-
-internal data class ScheduleRows(val shown: Int, val hidden: Int)
-
-internal fun scheduleRows(eventCount: Int, availableHeight: Int, rowHeight: Int): ScheduleRows {
-    val capacity = (availableHeight / rowHeight).coerceAtLeast(1)
-    val shown = if (eventCount > capacity) capacity - 1 else eventCount
-    return ScheduleRows(shown, eventCount - shown)
-}

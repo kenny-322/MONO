@@ -13,7 +13,12 @@ internal fun scheduleLayout(width: Int, height: Int, bodySize: Int, fontScale: F
     val compact = width < 155 || height < 90
     val horizontalPadding = if (compact) 5 else 10
     val verticalPadding = if (height < 90) 4 else 7
-    val headerHeight = if (wide) 32 else if (height < 90) 38 else 48
+    val headerHeight = when {
+        wide -> 32
+        height < 75 -> 30
+        height < 90 -> 38
+        else -> 48
+    }
     val weekHeight = if (wide) 30 else 0
     val captionHeight = if (hasCaption && height >= 136) 17 else 0
     val eventSize = minOf(bodySize, if (compact) 11 else if (wide) 15 else 13)
@@ -26,4 +31,21 @@ internal fun scheduleLayout(width: Int, height: Int, bodySize: Int, fontScale: F
         headerHeight = headerHeight, weekHeight = weekHeight, captionHeight = captionHeight, arrowWidth = arrowWidth,
         dateSize = if (shortDate) 10 else 13, eventSize = eventSize, rowHeight = rowHeight, eventsHeight = eventsHeight
     )
+}
+
+internal data class SchedulePageSlice(
+    val start: Int, val endExclusive: Int, val rowHeight: Int,
+    val buttonHeight: Int = 0, val nextOffset: Int? = null
+)
+
+internal fun schedulePage(eventCount: Int, availableHeight: Int, rowHeight: Int, offset: Int): SchedulePageSlice {
+    if (eventCount <= availableHeight / rowHeight) return SchedulePageSlice(0, eventCount, rowHeight)
+
+    val buttonHeight = minOf(30, availableHeight / 2)
+    val listHeight = availableHeight - buttonHeight
+    val fittedRowHeight = minOf(rowHeight, listHeight)
+    val pageSize = listHeight / fittedRowHeight
+    val start = offset.coerceIn(0, eventCount - 1) / pageSize * pageSize
+    val end = minOf(start + pageSize, eventCount)
+    return SchedulePageSlice(start, end, fittedRowHeight, buttonHeight, if (end < eventCount) end else 0)
 }

@@ -27,13 +27,16 @@ internal class ScheduleStore(context: Context) {
     fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
 
-    fun selectedDate(widgetId: Int, today: LocalDate = LocalDate.now()): LocalDate {
-        val parts = prefs.getString("day_$widgetId", null)?.split('|', limit = 2)
-        return if (parts?.firstOrNull() == today.toString()) parseScheduleDate(parts.getOrNull(1)) ?: today else today
+    fun selection(widgetId: Int, today: LocalDate = LocalDate.now()): ScheduleSelection {
+        val parts = prefs.getString("day_$widgetId", null)?.split('|', limit = 3)
+        if (parts?.firstOrNull() != today.toString()) return ScheduleSelection(today)
+        val date = parseScheduleDate(parts.getOrNull(1)) ?: return ScheduleSelection(today)
+        val offset = parts.getOrNull(2)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        return ScheduleSelection(date, offset)
     }
 
-    fun select(widgetId: Int, date: LocalDate, today: LocalDate = LocalDate.now()) {
-        prefs.edit().putString("day_$widgetId", "$today|$date").apply()
+    fun select(widgetId: Int, selection: ScheduleSelection, today: LocalDate = LocalDate.now()) {
+        prefs.edit().putString("day_$widgetId", "$today|${selection.date}|${selection.offset}").apply()
     }
 
     fun forgetSelection(widgetId: Int) {
@@ -59,3 +62,5 @@ internal class ScheduleStore(context: Context) {
         private val lock = Any()
     }
 }
+
+internal data class ScheduleSelection(val date: LocalDate, val offset: Int = 0)

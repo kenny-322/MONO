@@ -233,7 +233,6 @@
     <string name="clock_size">时钟尺寸</string>
     <string name="text_size">文字大小</string>
     <string name="tomorrow">明天</string>
-    <plurals name="more_events">
-        <item quantity="other">还有 %1$d 个事件</item>
-    </plurals>
+    <string name="schedule_next_page">下一页日程</string>
+    <string name="schedule_first_page">第一页日程</string>
 </resources>

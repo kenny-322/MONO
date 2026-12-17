@@ -240,10 +240,6 @@
     <string name="clock_size">Размер часов</string>
     <string name="text_size">Размер текста</string>
     <string name="tomorrow">Завтра</string>
-    <plurals name="more_events">
-        <item quantity="one">Ещё %1$d событие</item>
-        <item quantity="few">Ещё %1$d события</item>
-        <item quantity="many">Ещё %1$d событий</item>
-        <item quantity="other">Ещё %1$d события</item>
-    </plurals>
+    <string name="schedule_next_page">Следующая страница событий</string>
+    <string name="schedule_first_page">Первая страница событий</string>
 </resources>

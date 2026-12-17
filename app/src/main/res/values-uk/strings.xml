@@ -233,10 +233,6 @@
     <string name="clock_size">Розмір годинника</string>
     <string name="text_size">Розмір тексту</string>
     <string name="tomorrow">Завтра</string>
-    <plurals name="more_events">
-        <item quantity="one">Ще %1$d подія</item>
-        <item quantity="few">Ще %1$d події</item>
-        <item quantity="many">Ще %1$d подій</item>
-        <item quantity="other">Ще %1$d події</item>
-    </plurals>
+    <string name="schedule_next_page">Наступна сторінка подій</string>
+    <string name="schedule_first_page">Перша сторінка подій</string>
 </resources>

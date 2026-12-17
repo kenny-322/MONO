@@ -233,10 +233,6 @@
     <string name="clock_size">Памер гадзінніка</string>
     <string name="text_size">Памер тэксту</string>
     <string name="tomorrow">Заўтра</string>
-    <plurals name="more_events">
-        <item quantity="one">Яшчэ %1$d падзея</item>
-        <item quantity="few">Яшчэ %1$d падзеі</item>
-        <item quantity="many">Яшчэ %1$d падзей</item>
-        <item quantity="other">Яшчэ %1$d падзеі</item>
-    </plurals>
+    <string name="schedule_next_page">Наступная старонка падзей</string>
+    <string name="schedule_first_page">Першая старонка падзей</string>
 </resources>
