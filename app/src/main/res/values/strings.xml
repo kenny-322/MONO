@@ -194,6 +194,7 @@
     <string name="delete_event_body">«%1$s» исчезнет из еженедельного расписания.</string>
     <string name="new_event">Новое событие</string>
     <string name="edit_event">Изменить событие</string>
+    <string name="show_event_time">Показывать время</string>
     <string name="event_time">Время · %1$s</string>
     <string name="copy">Копировать</string>
     <string name="copy_event_title">Копировать на другие дни</string>

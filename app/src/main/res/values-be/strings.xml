@@ -187,6 +187,7 @@
     <string name="delete_event_body">“%1$s” будзе выдалены з тыднёвага раскладу.</string>
     <string name="new_event">Новая падзея</string>
     <string name="edit_event">Рэдагаваць падзею</string>
+    <string name="show_event_time">Паказваць час</string>
     <string name="event_time">Час · %1$s</string>
     <string name="copy">Копія</string>
     <string name="copy_event_title">Скапіраваць у іншыя дні</string>

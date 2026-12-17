@@ -43,6 +43,7 @@
     <string name="new_event">Новое дѣло</string>
     <string name="edit_event">Измѣнити дѣло</string>
     <string name="add_event">+ Прибавити дѣло</string>
+    <string name="show_event_time">Показывати время</string>
     <string name="event_time">Время · %1$s</string>
     <string name="add_plan">Прибавити замыселъ</string>
     <string name="plan">Замыселъ</string>

@@ -32,15 +32,16 @@ internal data class ScheduleEvent(
     val text: String,
     val minute: Int,
     val tint: EventTint = EventTint.DEFAULT,
-    val completedDates: Set<LocalDate> = emptySet()
+    val completedDates: Set<LocalDate> = emptySet(),
+    val showTime: Boolean = true
 ) {
     val time get() = LocalTime.of(minute / 60, minute % 60)
 
     fun isDone(date: LocalDate) = date in completedDates
 
     companion object {
-        fun create(day: WeekDay, text: String, minute: Int, tint: EventTint) =
-            ScheduleEvent(UUID.randomUUID().toString(), day, text.trim().take(100), minute, tint)
+        fun create(day: WeekDay, text: String, minute: Int, tint: EventTint, showTime: Boolean) =
+            ScheduleEvent(UUID.randomUUID().toString(), day, text.trim().take(100), minute, tint, showTime = showTime)
     }
 }
 
@@ -50,11 +51,13 @@ internal data class WeekSchedule(val events: List<ScheduleEvent> = emptyList()) 
 
     fun event(id: String) = events.firstOrNull { it.id == id }
 
-    fun save(id: String?, day: WeekDay, text: String, minute: Int, tint: EventTint): WeekSchedule {
+    fun save(id: String?, day: WeekDay, text: String, minute: Int, tint: EventTint, showTime: Boolean = true): WeekSchedule {
         if (text.isBlank() || minute !in 0..1439) return this
-        if (id == null) return copy(events = events + ScheduleEvent.create(day, text, minute, tint))
+        if (id == null) return copy(events = events + ScheduleEvent.create(day, text, minute, tint, showTime))
         return copy(events = events.map {
-            if (it.id == id) it.copy(day = day, text = text.trim().take(100), minute = minute, tint = tint) else it
+            if (it.id == id) {
+                it.copy(day = day, text = text.trim().take(100), minute = minute, tint = tint, showTime = showTime)
+            } else it
         })
     }
 
@@ -63,7 +66,7 @@ internal data class WeekSchedule(val events: List<ScheduleEvent> = emptyList()) 
     fun copyTo(id: String, days: Set<WeekDay>): WeekSchedule {
         val original = event(id) ?: return this
         val copies = WeekDay.entries.filter { it != original.day && it in days }.map {
-            ScheduleEvent.create(it, original.text, original.minute, original.tint)
+            ScheduleEvent.create(it, original.text, original.minute, original.tint, original.showTime)
         }
         return copy(events = events + copies)
     }
@@ -77,7 +80,7 @@ internal data class WeekSchedule(val events: List<ScheduleEvent> = emptyList()) 
     fun json() = JSONArray().apply {
         events.forEach { event ->
             put(JSONObject().put("id", event.id).put("day", event.day.name).put("text", event.text)
-                .put("minute", event.minute).put("tint", event.tint.name)
+                .put("minute", event.minute).put("tint", event.tint.name).put("showTime", event.showTime)
                 .put("completed", JSONArray(event.completedDates.map(LocalDate::toString))))
         }
     }
@@ -117,7 +120,7 @@ internal data class WeekSchedule(val events: List<ScheduleEvent> = emptyList()) 
             if (id.isBlank() || text.isBlank()) return null
             val minute = item.optInt("minute", DEFAULT_EVENT_TIME).takeIf { it in 0..1439 } ?: DEFAULT_EVENT_TIME
             val tint = EventTint.entries.find { it.name == item.optString("tint") } ?: EventTint.DEFAULT
-            return ScheduleEvent(id, day, text, minute, tint, dates)
+            return ScheduleEvent(id, day, text, minute, tint, dates, showTime = item.optBoolean("showTime", true))
         }
     }
 }

@@ -187,6 +187,7 @@
     <string name="delete_event_body">“%1$s” will be removed from the weekly schedule.</string>
     <string name="new_event">New event</string>
     <string name="edit_event">Edit event</string>
+    <string name="show_event_time">Show time</string>
     <string name="event_time">Time · %1$s</string>
     <string name="copy">Copy</string>
     <string name="copy_event_title">Copy to other days</string>

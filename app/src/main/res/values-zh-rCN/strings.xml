@@ -187,6 +187,7 @@
     <string name="delete_event_body">“%1$s”将从每周的时间表中删除。</string>
     <string name="new_event">新活动</string>
     <string name="edit_event">编辑活动</string>
+    <string name="show_event_time">显示时间</string>
     <string name="event_time">时间·%1$s</string>
     <string name="copy">复制</string>
     <string name="copy_event_title">复制到其他日子</string>

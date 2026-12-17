@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -133,7 +134,9 @@ internal fun ScheduleFields(
                     Checkbox(event.isDone(date), { editSchedule { it.toggle(event.id, date) } },
                         modifier = Modifier.semantics { contentDescription = markDescription })
                     Box(Modifier.size(7.dp).background(markerColor(event), CircleShape))
-                    Text(scheduleTime(event, use24Hours, locale), style = MaterialTheme.typography.labelLarge)
+                    if (event.showTime) {
+                        Text(scheduleTime(event, use24Hours, locale), style = MaterialTheme.typography.labelLarge)
+                    }
                     Text(event.text, Modifier.weight(1f).clickable(role = Role.Button) { editing = event.id },
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         textDecoration = if (event.isDone(date)) TextDecoration.LineThrough else TextDecoration.None)
@@ -174,8 +177,8 @@ internal fun ScheduleFields(
     if (create || edit != null) {
         EventDialog(edit, day, use24Hours, locale,
             close = { create = false; editing = null },
-            save = { target, label, time, tint ->
-                editSchedule { it.save(edit?.id, target, label, time, tint) }
+            save = { target, label, time, tint, showTime ->
+                editSchedule { it.save(edit?.id, target, label, time, tint, showTime) }
                 select(target.inWeekOf(date))
                 create = false
                 editing = null
@@ -224,12 +227,13 @@ private fun markerColor(event: ScheduleEvent): Color =
 @Composable
 private fun EventDialog(
     event: ScheduleEvent?, initialDay: WeekDay, use24Hours: Boolean, locale: Locale, close: () -> Unit,
-    save: (WeekDay, String, Int, EventTint) -> Unit, copy: (() -> Unit)?, delete: (() -> Unit)?
+    save: (WeekDay, String, Int, EventTint, Boolean) -> Unit, copy: (() -> Unit)?, delete: (() -> Unit)?
 ) {
     val context = LocalContext.current
     var label by rememberSaveable(event?.id) { mutableStateOf(event?.text.orEmpty()) }
     var day by rememberSaveable(event?.id) { mutableStateOf(event?.day ?: initialDay) }
     var time by rememberSaveable(event?.id) { mutableStateOf(event?.minute ?: DEFAULT_EVENT_TIME) }
+    var showTime by rememberSaveable(event?.id) { mutableStateOf(event?.showTime ?: true) }
     var tint by rememberSaveable(event?.id) { mutableStateOf(event?.tint ?: EventTint.DEFAULT) }
     val sample = ScheduleEvent("", day, label, time, tint)
     AlertDialog(
@@ -239,10 +243,21 @@ private fun EventDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(label, { label = it.take(100) }, label = { Text(stringResource(R.string.title)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = {
-                    TimePickerDialog(context, { _, hour, minute -> time = hour * 60 + minute },
-                        time / 60, time % 60, use24Hours).show()
-                }) { Text(stringResource(R.string.event_time, scheduleTime(sample, use24Hours, locale))) }
+                Row(
+                    Modifier.fillMaxWidth().toggleable(showTime, role = Role.Checkbox) { showTime = it }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Checkbox(showTime, onCheckedChange = null)
+                    Text(stringResource(R.string.show_event_time))
+                }
+                if (showTime) {
+                    TextButton(onClick = {
+                        TimePickerDialog(context, { _, hour, minute -> time = hour * 60 + minute },
+                            time / 60, time % 60, use24Hours).show()
+                    }) { Text(stringResource(R.string.event_time, scheduleTime(sample, use24Hours, locale))) }
+                }
                 Text(stringResource(R.string.day_of_week))
                 ChoiceRow(WeekDay.entries, day, { stringResource(it.compact) }) { day = it }
                 Text(stringResource(R.string.color))
@@ -256,7 +271,7 @@ private fun EventDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { save(day, label, time, tint) }, enabled = label.isNotBlank()) { Text(stringResource(R.string.save)) }
+            TextButton(onClick = { save(day, label, time, tint, showTime) }, enabled = label.isNotBlank()) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
     )

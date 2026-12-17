@@ -109,17 +109,24 @@ internal fun scheduleWidgetViews(
             addView(R.id.schedule_events, scheduleMessage(context, style, context.getString(R.string.no_events), layout.eventSize, layout.rowHeight))
         }
         events.subList(page.start, page.endExclusive).forEach { event ->
-            val eventTime = scheduleTime(event, use24Hours, locale)
-            val label = if (event.isDone(date)) SpannableString(event.text).apply {
+            val eventTime = if (event.showTime) scheduleTime(event, use24Hours, locale) else null
+            val done = event.isDone(date)
+            val label = if (done) SpannableString(event.text).apply {
                 setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             } else event.text
             val row = RemoteViews(context.packageName, R.layout.widget_schedule_event).apply {
                 setViewLayoutHeight(R.id.schedule_event, page.rowHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
                 setInt(R.id.event_indicator, "setColorFilter", event.tint.color ?: style.ink)
-                text(R.id.event_time, eventTime, style.ink, layout.eventSize, Gravity.START, style.font)
+                show(R.id.event_time, eventTime != null)
+                if (eventTime != null) text(R.id.event_time, eventTime, style.ink, layout.eventSize, Gravity.START, style.font)
                 text(R.id.event_label, label, style.ink, layout.eventSize, Gravity.START, style.font)
-                setContentDescription(R.id.schedule_event, if (event.isDone(date)) context.getString(R.string.completed_event_description, eventTime, event.text)
-                    else "$eventTime, ${event.text}")
+                val description = when {
+                    done && eventTime != null -> context.getString(R.string.completed_event_description, eventTime, event.text)
+                    done -> "${event.text}, ${context.getString(R.string.completed)}"
+                    eventTime != null -> "$eventTime, ${event.text}"
+                    else -> event.text
+                }
+                setContentDescription(R.id.schedule_event, description)
                 if (id != null) setOnClickPendingIntent(R.id.schedule_event, scheduleAction(context, id, date, eventId = event.id))
             }
             addView(R.id.schedule_events, row)

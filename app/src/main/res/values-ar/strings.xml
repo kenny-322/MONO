@@ -187,6 +187,7 @@
     <string name="delete_event_body">ستتم إزالة \"%1$s\" من الجدول الأسبوعي.</string>
     <string name="new_event">حدث جديد</string>
     <string name="edit_event">تحرير الحدث</string>
+    <string name="show_event_time">إظهار الوقت</string>
     <string name="event_time">الوقت · %1$s</string>
     <string name="copy">نسخ</string>
     <string name="copy_event_title">نسخ إلى أيام أخرى</string>

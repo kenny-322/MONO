@@ -49,6 +49,19 @@ class WeekScheduleTest {
     }
 
     @Test
+    fun hiddenTimeSurvivesSavingAndCopyingAndCanBeShownAgain() {
+        val schedule = WeekSchedule().save(null, WeekDay.MONDAY, "Урок", 525, EventTint.SAND, showTime = false)
+        val id = schedule.events.single().id
+        val restored = WeekSchedule.read(schedule.copyTo(id, setOf(WeekDay.TUESDAY)).json().toString())
+
+        assertFalse(restored.event(id)!!.showTime)
+        assertFalse(restored.eventsOn(WeekDay.TUESDAY).single().showTime)
+        val enabled = restored.save(id, WeekDay.MONDAY, "Урок", restored.event(id)!!.minute, EventTint.SAND, showTime = true)
+        assertTrue(enabled.event(id)!!.showTime)
+        assertEquals(525, enabled.event(id)!!.minute)
+    }
+
+    @Test
     fun eventsRepeatButOccurrenceCompletionPersistsSeparately() {
         val schedule = WeekSchedule().save(null, WeekDay.MONDAY, "Урок", 540, EventTint.DEFAULT)
         val id = schedule.events.single().id
@@ -72,6 +85,7 @@ class WeekScheduleTest {
         val migrated = WeekSchedule.fromLegacy(listOf(legacy, legacy), monday)
         assertEquals(2, migrated.events.size)
         assertEquals(DEFAULT_EVENT_TIME, migrated.event("a")!!.minute)
+        assertTrue(migrated.event("a")!!.showTime)
         assertTrue(migrated.event("a")!!.isDone(monday))
         assertEquals("Кружок", migrated.eventsOn(WeekDay.SATURDAY).single().text)
         assertEquals(EventTint.BLUE, migrated.event("b")!!.tint)
