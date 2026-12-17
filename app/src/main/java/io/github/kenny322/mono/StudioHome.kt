@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import androidx.compose.ui.platform.LocalContext
 
@@ -70,7 +72,7 @@ private data class StudioTemplate(
 )
 
 private val gallery = listOf(
-    StudioTemplate(R.string.orbit, WidgetStyle.fresh(WidgetKind.CLOCK).copy(
+    StudioTemplate(R.string.time_and_date, WidgetStyle.fresh(WidgetKind.CLOCK).copy(
         font = WidgetFont.SERIF, photos = listOf(StudioPhoto.NIGHT.key), photoShade = 42, border = false
     ), StudioPhoto.NIGHT),
     StudioTemplate(R.string.weather, WidgetStyle.fresh(WidgetKind.WEATHER).copy(
@@ -276,8 +278,13 @@ private fun TemplateCard(template: StudioTemplate, modifier: Modifier, open: () 
                     }
                     WidgetKind.CLOCK, WidgetKind.BOARD -> {
                         Text("09:32", color = ink, fontFamily = FontFamily.Serif, fontSize = 34.sp)
-                        Text(if (template.style.kind == WidgetKind.BOARD) stringResource(R.string.dashboard_caption) else stringResource(R.string.time_and_date),
-                            color = ink, style = MaterialTheme.typography.bodySmall)
+                        val caption = if (template.style.kind == WidgetKind.BOARD) {
+                            stringResource(R.string.dashboard_caption)
+                        } else {
+                            LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                                .withLocale(LocalContext.current.studioDateLocale))
+                        }
+                        Text(caption, color = ink, style = MaterialTheme.typography.bodySmall)
                     }
                     WidgetKind.PLAN -> {
                         Text(stringResource(R.string.plans), color = ink, style = MaterialTheme.typography.titleMedium)
@@ -298,8 +305,10 @@ private fun TemplateCard(template: StudioTemplate, modifier: Modifier, open: () 
             }
         }
         Text(stringResource(template.label), modifier = Modifier.padding(start = 2.dp), fontWeight = FontWeight.SemiBold)
-        Text(stringResource(template.style.kind.description), modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (template.style.kind.description != template.label) {
+            Text(stringResource(template.style.kind.description), modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

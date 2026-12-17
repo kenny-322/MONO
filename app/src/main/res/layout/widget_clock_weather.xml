@@ -13,6 +13,7 @@
         android:id="@+id/clock_weather_degrees"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="end"
         android:includeFontPadding="false"
         android:maxLines="1"
         android:ellipsize="end" />
@@ -20,6 +21,7 @@
         android:id="@+id/clock_weather_condition"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="end"
         android:includeFontPadding="false"
         android:maxLines="2"
         android:ellipsize="end" />

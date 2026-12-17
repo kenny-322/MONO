@@ -17,6 +17,8 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.Layout
+import android.text.style.AlignmentSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.TypefaceSpan
 import android.util.SizeF
@@ -525,6 +527,7 @@ private fun clockViews(
         WidgetFont.CONDENSED -> R.layout.widget_clock_condensed
     }
     return RemoteViews(context.packageName, layout).apply {
+        setInt(R.id.widget_clock_group, "setGravity", gravity)
         show(R.id.clock, clock)
         if (clock) {
             text(R.id.clock, null, style.ink, timeSize, gravity)
@@ -566,10 +569,21 @@ private fun inFont(text: CharSequence, font: WidgetFont): CharSequence {
 internal fun RemoteViews.text(
     id: Int, value: CharSequence?, ink: Int, size: Int, gravity: Int, font: WidgetFont = WidgetFont.SYSTEM
 ) {
-    if (value != null) setTextViewText(id, inFont(value, font))
+    val supportsTextGravity = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    if (value != null) {
+        val styled = inFont(value, font)
+        val centered = gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL
+        val displayText = if (!supportsTextGravity && centered && styled.isNotEmpty()) {
+            SpannableString(styled).apply {
+                setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), 0, length, Spanned.SPAN_PARAGRAPH)
+            }
+        } else styled
+        setTextViewText(id, displayText)
+    }
     setTextColor(id, ink)
     setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, size.toFloat())
-    setInt(id, "setGravity", gravity)
+    // Android 11 has TextView.setGravity, but RemoteViews cannot call it until Android 12.
+    if (supportsTextGravity) setInt(id, "setGravity", gravity)
 }
 
 private fun line(context: Context, label: CharSequence, style: WidgetStyle, gravity: Int, lines: Int) =
