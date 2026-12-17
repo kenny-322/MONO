@@ -16,19 +16,19 @@
         <LinearLayout
             android:id="@+id/schedule_header"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
             <TextView
                 android:id="@+id/schedule_previous"
-                android:layout_width="48dp"
-                android:layout_height="match_parent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:gravity="center"
                 android:includeFontPadding="false" />
             <TextView
                 android:id="@+id/schedule_date"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:maxLines="2"
@@ -36,15 +36,15 @@
                 android:includeFontPadding="false" />
             <TextView
                 android:id="@+id/schedule_next"
-                android:layout_width="48dp"
-                android:layout_height="match_parent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:gravity="center"
                 android:includeFontPadding="false" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/schedule_week"
             android:layout_width="match_parent"
-            android:layout_height="30dp"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal" />
         <LinearLayout
@@ -56,7 +56,8 @@
         <ImageView
             android:id="@+id/schedule_next_page"
             android:layout_width="match_parent"
-            android:layout_height="30dp"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
             android:scaleType="centerInside"
             android:src="@drawable/ic_schedule_page_down"
             android:visibility="gone" />

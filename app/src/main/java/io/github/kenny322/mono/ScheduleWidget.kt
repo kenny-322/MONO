@@ -6,10 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
 import android.util.TypedValue
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.widget.RemoteViews
 import java.time.LocalDate
@@ -64,19 +66,22 @@ internal fun scheduleWidgetViews(
     return RemoteViews(context.packageName, R.layout.widget_schedule).apply {
         show(R.id.glass, surface != null)
         if (surface != null) setImageViewBitmap(R.id.glass, surface)
-        val density = context.resources.displayMetrics.density
-        val horizontal = (layout.horizontalPadding * density).roundToInt()
-        val vertical = (layout.verticalPadding * density).roundToInt()
+        val metrics = context.resources.displayMetrics
+        val horizontal = metrics.pixels(layout.horizontalPadding)
+        val vertical = metrics.pixels(layout.verticalPadding)
         setViewPadding(R.id.schedule_layout, horizontal, vertical, horizontal, vertical)
-        setViewLayoutHeight(R.id.schedule_header, layout.headerHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+        val headerHeight = metrics.pixels(layout.headerHeight)
+        setInt(R.id.schedule_date, "setHeight", headerHeight)
         text(R.id.schedule_date, heading, style.ink, layout.dateSize, Gravity.CENTER, style.font)
         setContentDescription(R.id.schedule_date, context.getString(R.string.pick_day_description, context.getString(day.label), dateText))
         show(R.id.schedule_previous, !layout.showsWeek)
         show(R.id.schedule_next, !layout.showsWeek)
         if (!layout.showsWeek) {
-            val touchWidth = layout.arrowWidth.toFloat()
-            setViewLayoutWidth(R.id.schedule_previous, touchWidth, TypedValue.COMPLEX_UNIT_DIP)
-            setViewLayoutWidth(R.id.schedule_next, touchWidth, TypedValue.COMPLEX_UNIT_DIP)
+            val touchWidth = metrics.pixels(layout.arrowWidth)
+            setInt(R.id.schedule_previous, "setWidth", touchWidth)
+            setInt(R.id.schedule_next, "setWidth", touchWidth)
+            setInt(R.id.schedule_previous, "setHeight", headerHeight)
+            setInt(R.id.schedule_next, "setHeight", headerHeight)
             text(R.id.schedule_previous, "‹", style.ink, 17, Gravity.CENTER, style.font)
             text(R.id.schedule_next, "›", style.ink, 17, Gravity.CENTER, style.font)
             setContentDescription(R.id.schedule_previous, context.getString(R.string.previous_day))
@@ -89,10 +94,11 @@ internal fun scheduleWidgetViews(
         show(R.id.schedule_week, layout.showsWeek)
         removeAllViews(R.id.schedule_week)
         if (layout.showsWeek) {
-            setViewLayoutHeight(R.id.schedule_week, layout.weekHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            val weekHeight = metrics.pixels(layout.weekHeight)
             WeekDay.entries.forEach { option ->
                 val candidate = option.inWeekOf(date)
                 val cell = RemoteViews(context.packageName, R.layout.widget_schedule_cell).apply {
+                    setInt(R.id.schedule_day, "setHeight", weekHeight)
                     text(R.id.schedule_day, context.getString(option.compact), style.ink, 12, Gravity.CENTER, style.font)
                     if (candidate == date) {
                         setInt(R.id.schedule_day, "setBackgroundResource", R.drawable.schedule_selected_day)
@@ -115,7 +121,10 @@ internal fun scheduleWidgetViews(
                 setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             } else event.text
             val row = RemoteViews(context.packageName, R.layout.widget_schedule_event).apply {
-                setViewLayoutHeight(R.id.schedule_event, page.rowHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                val rowHeight = metrics.pixels(page.rowHeight)
+                setInt(R.id.schedule_event, "setMinimumHeight", rowHeight)
+                setInt(R.id.event_time, "setMaxHeight", rowHeight)
+                setInt(R.id.event_label, "setMaxHeight", rowHeight)
                 setInt(R.id.event_indicator, "setColorFilter", event.tint.color ?: style.ink)
                 show(R.id.event_time, eventTime != null)
                 if (eventTime != null) text(R.id.event_time, eventTime, style.ink, layout.eventSize, Gravity.START, style.font)
@@ -133,7 +142,13 @@ internal fun scheduleWidgetViews(
         }
         show(R.id.schedule_next_page, page.nextOffset != null)
         if (page.nextOffset != null) {
-            setViewLayoutHeight(R.id.schedule_next_page, page.buttonHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setViewLayoutHeight(R.id.schedule_next_page, page.buttonHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            } else {
+                val buttonHeight = metrics.pixels(page.buttonHeight)
+                setInt(R.id.schedule_next_page, "setMinimumHeight", buttonHeight)
+                setInt(R.id.schedule_next_page, "setMaxHeight", buttonHeight)
+            }
             setInt(R.id.schedule_next_page, "setColorFilter", style.ink)
             val label = if (page.nextOffset == 0) R.string.schedule_first_page else R.string.schedule_next_page
             setContentDescription(R.id.schedule_next_page, context.getString(label))
@@ -144,7 +159,7 @@ internal fun scheduleWidgetViews(
 
         show(R.id.photo_caption, layout.captionHeight > 0)
         if (layout.captionHeight > 0) {
-            setViewLayoutHeight(R.id.photo_caption, layout.captionHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+            setInt(R.id.photo_caption, "setHeight", metrics.pixels(layout.captionHeight))
             text(R.id.photo_caption, caption, style.ink, 10, Gravity.START, style.font)
         }
         if (id != null) {
@@ -159,8 +174,10 @@ private fun scheduleMessage(
 ) = RemoteViews(context.packageName, R.layout.widget_line).apply {
     text(R.id.line, message, style.ink, size, Gravity.CENTER_VERTICAL or Gravity.START, style.font)
     setViewPadding(R.id.line, 0, 0, 0, 0)
-    setViewLayoutHeight(R.id.line, height.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+    setInt(R.id.line, "setHeight", context.resources.displayMetrics.pixels(height))
     setInt(R.id.line, "setMaxLines", 1)
 }
+
+private fun DisplayMetrics.pixels(dp: Int): Int = (dp * density).roundToInt()
 
 internal data class SchedulePreview(val schedule: WeekSchedule, val date: LocalDate)

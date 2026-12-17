@@ -48,7 +48,8 @@ internal fun planNotificationsEnabled(context: Context): Boolean {
 }
 
 internal fun exactPlanAlarmsEnabled(context: Context): Boolean =
-    context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
 internal fun reconcilePlanReminders(context: Context, pending: BroadcastReceiver.PendingResult? = null) {
     val app = context.applicationContext
@@ -125,7 +126,7 @@ private class PlanReminders(private val context: Context) {
 
     @SuppressLint("ScheduleExactAlarm")
     private fun setAlarm(time: Long, intent: PendingIntent) {
-        if (alarms.canScheduleExactAlarms()) {
+        if (exactPlanAlarmsEnabled(context)) {
             try {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
                 return

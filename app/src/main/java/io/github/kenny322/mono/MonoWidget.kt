@@ -12,6 +12,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.BatteryManager
 import android.os.Bundle
 import android.text.SpannableString
@@ -305,7 +306,8 @@ internal fun requestWidgetPin(context: Context, style: WidgetStyle): Boolean {
     val intent = Intent(context, PinWidgetReceiver::class.java)
         .setData(Uri.parse("mono://pin/${UUID.randomUUID()}"))
         .putExtra(EXTRA_STYLE, style.serialize())
-    val callback = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_ONE_SHOT)
+    val mutableFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+    val callback = PendingIntent.getBroadcast(context, 0, intent, mutableFlag or PendingIntent.FLAG_ONE_SHOT)
     val requested = runCatching { manager.requestPinAppWidget(style.format.provider(context), null, callback) }.getOrDefault(false)
     if (!requested) callback.cancel()
     return requested
@@ -313,7 +315,7 @@ internal fun requestWidgetPin(context: Context, style: WidgetStyle): Boolean {
 
 private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int, style: WidgetStyle) {
     val options = manager.getAppWidgetOptions(id)
-    val sizes = launcherSizes(options)
+    val sizes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) launcherSizes(options) else emptyList()
     val portrait = sizes.minByOrNull { it.width } ?: SizeF(
         options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, style.format.width).toFloat(),
         options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, style.format.height).toFloat()
@@ -333,6 +335,7 @@ private fun updateWidget(context: Context, manager: AppWidgetManager, id: Int, s
 }
 
 @Suppress("DEPRECATION")
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
 private fun launcherSizes(options: Bundle): List<SizeF> =
     options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty()
         .filter { it.width > 0 && it.height > 0 }
@@ -589,8 +592,14 @@ private fun weatherRow(
     show(R.id.weather_after, tail.isNotBlank())
     setImageViewResource(R.id.weather_icon, sign.icon)
     if (large) {
-        setViewLayoutWidth(R.id.weather_icon, 29f, TypedValue.COMPLEX_UNIT_DIP)
-        setViewLayoutHeight(R.id.weather_icon, 29f, TypedValue.COMPLEX_UNIT_DIP)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            setViewLayoutWidth(R.id.weather_icon, 29f, TypedValue.COMPLEX_UNIT_DIP)
+            setViewLayoutHeight(R.id.weather_icon, 29f, TypedValue.COMPLEX_UNIT_DIP)
+        } else {
+            val size = (29 * context.resources.displayMetrics.density).roundToInt()
+            setInt(R.id.weather_icon, "setMaxWidth", size)
+            setInt(R.id.weather_icon, "setMaxHeight", size)
+        }
     }
     setContentDescription(R.id.weather_row, listOf(lead, context.getString(sign.caption), tail).filter(String::isNotBlank).joinToString(", "))
 }
