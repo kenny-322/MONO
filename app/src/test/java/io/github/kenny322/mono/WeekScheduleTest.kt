@@ -117,11 +117,23 @@ class WeekScheduleTest {
 
     @Test
     fun smallWidgetFitsFourEventsAndItsPageArrow() {
-        val layout = scheduleLayout(160, 146, 15, 1f, false)
+        val layout = scheduleLayout(160, 146, 13, 1f, false)
         val page = schedulePage(7, layout.eventsHeight, layout.rowHeight, 0, layout.pageButtonMaxHeight)
         assertEquals(4, page.endExclusive)
         assertEquals(4, page.nextOffset)
         assertTrue(page.endExclusive * page.rowHeight + page.buttonHeight <= layout.eventsHeight)
+    }
+
+    @Test
+    fun largerScheduleTextUsesTallerRowsAndMovesEventsToTheNextPage() {
+        val layout = scheduleLayout(160, 146, 30, 1f, false)
+        val first = schedulePage(7, layout.eventsHeight, layout.rowHeight, 0, layout.pageButtonMaxHeight)
+        assertEquals(30, layout.eventSize)
+        assertEquals(1, first.endExclusive)
+        assertEquals(1, first.nextOffset)
+        val next = schedulePage(7, layout.eventsHeight, layout.rowHeight, 1, layout.pageButtonMaxHeight)
+        assertEquals(1, next.start)
+        assertEquals(2, next.endExclusive)
     }
 
     @Test

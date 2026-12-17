@@ -59,6 +59,8 @@ internal fun scheduleWidgetViews(
     val layout = scheduleLayout(width, height, style.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty(), style.scheduleRowSpacing)
     val events = schedule.eventsOn(day)
     val page = schedulePage(events.size, layout.eventsHeight, layout.rowHeight, selection?.offset ?: 0, layout.pageButtonMaxHeight)
+    val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
+    val pageTextSize = layout.eventSize.coerceAtMost((page.rowHeight / (fontScale * 1.25f)).toInt().coerceAtLeast(1))
     val dateText = date.format(DateTimeFormatter.ofPattern(if (layout.shortDate) "dd.MM" else "d MMMM", locale))
     val heading = if (layout.showsWeek) "${context.getString(day.label)}, $dateText"
         else "${context.getString(if (layout.shortDate) day.compact else day.label)}\n$dateText"
@@ -131,8 +133,8 @@ internal fun scheduleWidgetViews(
                 }
                 setInt(R.id.event_indicator, "setColorFilter", event.tint.color ?: style.ink)
                 show(R.id.event_time, eventTime != null)
-                if (eventTime != null) text(R.id.event_time, eventTime, style.ink, layout.eventSize, Gravity.START, style.font)
-                text(R.id.event_label, label, style.ink, layout.eventSize, Gravity.START, style.font)
+                if (eventTime != null) text(R.id.event_time, eventTime, style.ink, pageTextSize, Gravity.START, style.font)
+                text(R.id.event_label, label, style.ink, pageTextSize, Gravity.START, style.font)
                 val description = when {
                     done && eventTime != null -> context.getString(R.string.completed_event_description, eventTime, event.text)
                     done -> "${event.text}, ${context.getString(R.string.completed)}"

@@ -9,6 +9,7 @@ internal data class ScheduleLayout(
 )
 
 internal val SCHEDULE_ROW_SPACING_RANGE = 0..24
+internal const val SCHEDULE_MAX_TEXT_SIZE = 30
 
 internal fun scheduleLayout(
     width: Int, height: Int, bodySize: Int, fontScale: Float, hasCaption: Boolean, rowSpacing: Int = 0
@@ -27,7 +28,7 @@ internal fun scheduleLayout(
     }
     val weekHeight = if (wide) 30 else 0
     val captionHeight = if (hasCaption && height >= 136) 17 else 0
-    val eventSize = minOf(bodySize, if (compact) 11 else if (wide) 15 else 13)
+    val eventSize = bodySize
     val eventsHeight = (height - 2 * verticalPadding - headerHeight - weekHeight - captionHeight).coerceAtLeast(1)
     val baseRowHeight = maxOf(19, (eventSize * fontScale.coerceAtLeast(1f) * 1.65f).roundToInt())
     val rowHeight = (baseRowHeight + rowSpacing).coerceAtMost(eventsHeight)

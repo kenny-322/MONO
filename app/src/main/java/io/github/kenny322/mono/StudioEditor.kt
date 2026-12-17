@@ -431,7 +431,10 @@ private fun Appearance(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
                     SettingSlider(stringResource(R.string.clock_size), style.size, 24..100, " sp") { change(style.copy(size = it)) }
                 }
             }
-            SettingSlider(stringResource(R.string.text_size), style.bodySize, 10..23, " sp") { change(style.copy(bodySize = it)) }
+            val maxTextSize = if (style.kind == WidgetKind.SCHEDULE) SCHEDULE_MAX_TEXT_SIZE else 23
+            SettingSlider(stringResource(R.string.text_size), style.bodySize, 10..maxTextSize, " sp") {
+                change(style.copy(bodySize = it))
+            }
             if (style.kind == WidgetKind.SCHEDULE) {
                 SettingSlider(stringResource(R.string.schedule_row_spacing), style.scheduleRowSpacing,
                     SCHEDULE_ROW_SPACING_RANGE, " dp") { change(style.copy(scheduleRowSpacing = it)) }
