@@ -116,6 +116,15 @@ class WeekScheduleTest {
     }
 
     @Test
+    fun smallWidgetFitsFourEventsAndItsPageArrow() {
+        val layout = scheduleLayout(160, 146, 15, 1f, false)
+        val page = schedulePage(7, layout.eventsHeight, layout.rowHeight, 0, layout.pageButtonMaxHeight)
+        assertEquals(4, page.endExclusive)
+        assertEquals(4, page.nextOffset)
+        assertTrue(page.endExclusive * page.rowHeight + page.buttonHeight <= layout.eventsHeight)
+    }
+
+    @Test
     fun widgetResizingKeepsRoomForTheDateAndShowsTheWeekWhenItFits() {
         val narrow = scheduleLayout(105, 74, 15, 1f, false)
         val small = scheduleLayout(160, 146, 15, 1f, false)

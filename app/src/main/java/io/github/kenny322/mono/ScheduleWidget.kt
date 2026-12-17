@@ -58,7 +58,7 @@ internal fun scheduleWidgetViews(
     val use24Hours = uses24HourClock(context, SettingsStore(context).read().clock)
     val layout = scheduleLayout(width, height, style.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty(), style.scheduleRowSpacing)
     val events = schedule.eventsOn(day)
-    val page = schedulePage(events.size, layout.eventsHeight, layout.rowHeight, selection?.offset ?: 0)
+    val page = schedulePage(events.size, layout.eventsHeight, layout.rowHeight, selection?.offset ?: 0, layout.pageButtonMaxHeight)
     val dateText = date.format(DateTimeFormatter.ofPattern(if (layout.shortDate) "dd.MM" else "d MMMM", locale))
     val heading = if (layout.showsWeek) "${context.getString(day.label)}, $dateText"
         else "${context.getString(if (layout.shortDate) day.compact else day.label)}\n$dateText"
