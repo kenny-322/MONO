@@ -33,7 +33,7 @@ internal data class ScheduleEvent(
     val minute: Int,
     val tint: EventTint = EventTint.DEFAULT,
     val completedDates: Set<LocalDate> = emptySet(),
-    val showTime: Boolean = true
+    val showTime: Boolean = false
 ) {
     val time get() = LocalTime.of(minute / 60, minute % 60)
 
@@ -51,7 +51,7 @@ internal data class WeekSchedule(val events: List<ScheduleEvent> = emptyList()) 
 
     fun event(id: String) = events.firstOrNull { it.id == id }
 
-    fun save(id: String?, day: WeekDay, text: String, minute: Int, tint: EventTint, showTime: Boolean = true): WeekSchedule {
+    fun save(id: String?, day: WeekDay, text: String, minute: Int, tint: EventTint, showTime: Boolean = false): WeekSchedule {
         if (text.isBlank() || minute !in 0..1439) return this
         if (id == null) return copy(events = events + ScheduleEvent.create(day, text, minute, tint, showTime))
         return copy(events = events.map {

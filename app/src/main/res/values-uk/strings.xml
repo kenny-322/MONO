@@ -228,4 +228,5 @@
     <string name="tomorrow">Завтра</string>
     <string name="schedule_next_page">Наступна сторінка подій</string>
     <string name="schedule_first_page">Перша сторінка подій</string>
+    <string name="schedule_row_spacing">Інтервал між рядками</string>
 </resources>

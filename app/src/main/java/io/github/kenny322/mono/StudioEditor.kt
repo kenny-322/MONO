@@ -432,6 +432,10 @@ private fun Appearance(style: WidgetStyle, change: (WidgetStyle) -> Unit) {
                 }
             }
             SettingSlider(stringResource(R.string.text_size), style.bodySize, 10..23, " sp") { change(style.copy(bodySize = it)) }
+            if (style.kind == WidgetKind.SCHEDULE) {
+                SettingSlider(stringResource(R.string.schedule_row_spacing), style.scheduleRowSpacing,
+                    SCHEDULE_ROW_SPACING_RANGE, " dp") { change(style.copy(scheduleRowSpacing = it)) }
+            }
         }
     }
 }

@@ -233,7 +233,7 @@ private fun EventDialog(
     var label by rememberSaveable(event?.id) { mutableStateOf(event?.text.orEmpty()) }
     var day by rememberSaveable(event?.id) { mutableStateOf(event?.day ?: initialDay) }
     var time by rememberSaveable(event?.id) { mutableStateOf(event?.minute ?: DEFAULT_EVENT_TIME) }
-    var showTime by rememberSaveable(event?.id) { mutableStateOf(event?.showTime ?: true) }
+    var showTime by rememberSaveable(event?.id) { mutableStateOf(event?.showTime ?: false) }
     var tint by rememberSaveable(event?.id) { mutableStateOf(event?.tint ?: EventTint.DEFAULT) }
     val sample = ScheduleEvent("", day, label, time, tint)
     AlertDialog(

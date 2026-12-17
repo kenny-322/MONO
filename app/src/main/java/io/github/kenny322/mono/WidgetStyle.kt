@@ -57,6 +57,7 @@ internal data class WidgetStyle(
     val size: Int = 60,
     val autoClockSize: Boolean = true,
     val bodySize: Int = 15,
+    val scheduleRowSpacing: Int = 0,
     val clock: Boolean = true,
     val calendar: Boolean = true,
     val clockWeather: Boolean = false,
@@ -111,6 +112,7 @@ internal data class WidgetStyle(
     fun serialize(): String = JSONObject()
         .put("kind", kind.name).put("backdrop", backdrop.name)
         .put("opacity", opacity).put("radius", radius).put("size", size).put("autoClockSize", autoClockSize).put("bodySize", bodySize)
+        .put("scheduleRowSpacing", scheduleRowSpacing)
         .put("clock", clock).put("calendar", calendar).put("clockWeather", clockWeather).put("monthGrid", monthGrid)
         .put("inkColor", ink).put("background", background).put("saturation", saturation)
         .put("brightness", brightness).put("border", border).put("battery", battery)
@@ -153,6 +155,7 @@ internal data class WidgetStyle(
                 size = json.optInt("size", base.size).coerceIn(24, 100),
                 autoClockSize = json.optBoolean("autoClockSize", !json.has("size") || json.optInt("size") == 42),
                 bodySize = json.optInt("bodySize", base.bodySize).coerceIn(10, 23),
+                scheduleRowSpacing = json.optInt("scheduleRowSpacing", base.scheduleRowSpacing).coerceIn(SCHEDULE_ROW_SPACING_RANGE),
                 clock = json.optBoolean("clock", base.clock),
                 calendar = json.optBoolean("calendar", base.calendar),
                 clockWeather = json.optBoolean("clockWeather", base.clockWeather),

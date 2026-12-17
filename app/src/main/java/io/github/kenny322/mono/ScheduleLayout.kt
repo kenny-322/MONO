@@ -8,7 +8,11 @@ internal data class ScheduleLayout(
     val dateSize: Int, val eventSize: Int, val rowHeight: Int, val eventsHeight: Int
 )
 
-internal fun scheduleLayout(width: Int, height: Int, bodySize: Int, fontScale: Float, hasCaption: Boolean): ScheduleLayout {
+internal val SCHEDULE_ROW_SPACING_RANGE = 0..24
+
+internal fun scheduleLayout(
+    width: Int, height: Int, bodySize: Int, fontScale: Float, hasCaption: Boolean, rowSpacing: Int = 0
+): ScheduleLayout {
     val wide = width >= 245 && height >= 100
     val compact = width < 155 || height < 90
     val horizontalPadding = if (compact) 5 else 10
@@ -23,7 +27,8 @@ internal fun scheduleLayout(width: Int, height: Int, bodySize: Int, fontScale: F
     val captionHeight = if (hasCaption && height >= 136) 17 else 0
     val eventSize = minOf(bodySize, if (compact) 11 else if (wide) 15 else 13)
     val eventsHeight = (height - 2 * verticalPadding - headerHeight - weekHeight - captionHeight).coerceAtLeast(1)
-    val rowHeight = maxOf(19, (eventSize * fontScale.coerceAtLeast(1f) * 1.65f).roundToInt()).coerceAtMost(eventsHeight)
+    val baseRowHeight = maxOf(19, (eventSize * fontScale.coerceAtLeast(1f) * 1.65f).roundToInt())
+    val rowHeight = (baseRowHeight + rowSpacing).coerceAtMost(eventsHeight)
     val shortDate = !wide && width < 220
     val arrowWidth = ((width - horizontalPadding * 2 - 35) / 2).coerceIn(22, 48)
     return ScheduleLayout(

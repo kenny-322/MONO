@@ -56,7 +56,7 @@ internal fun scheduleWidgetViews(
     val day = WeekDay.of(date)
     val locale = context.studioDateLocale
     val use24Hours = uses24HourClock(context, SettingsStore(context).read().clock)
-    val layout = scheduleLayout(width, height, style.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty())
+    val layout = scheduleLayout(width, height, style.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty(), style.scheduleRowSpacing)
     val events = schedule.eventsOn(day)
     val page = schedulePage(events.size, layout.eventsHeight, layout.rowHeight, selection?.offset ?: 0)
     val dateText = date.format(DateTimeFormatter.ofPattern(if (layout.shortDate) "dd.MM" else "d MMMM", locale))
@@ -121,10 +121,14 @@ internal fun scheduleWidgetViews(
                 setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             } else event.text
             val row = RemoteViews(context.packageName, R.layout.widget_schedule_event).apply {
-                val rowHeight = metrics.pixels(page.rowHeight)
-                setInt(R.id.schedule_event, "setMinimumHeight", rowHeight)
-                setInt(R.id.event_time, "setMaxHeight", rowHeight)
-                setInt(R.id.event_label, "setMaxHeight", rowHeight)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setViewLayoutHeight(R.id.schedule_event, page.rowHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                } else {
+                    val rowHeight = metrics.pixels(page.rowHeight)
+                    setInt(R.id.schedule_event, "setMinimumHeight", rowHeight)
+                    setInt(R.id.event_time, "setHeight", rowHeight)
+                    setInt(R.id.event_label, "setHeight", rowHeight)
+                }
                 setInt(R.id.event_indicator, "setColorFilter", event.tint.color ?: style.ink)
                 show(R.id.event_time, eventTime != null)
                 if (eventTime != null) text(R.id.event_time, eventTime, style.ink, layout.eventSize, Gravity.START, style.font)

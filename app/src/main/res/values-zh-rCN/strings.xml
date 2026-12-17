@@ -228,4 +228,5 @@
     <string name="tomorrow">明天</string>
     <string name="schedule_next_page">下一页日程</string>
     <string name="schedule_first_page">第一页日程</string>
+    <string name="schedule_row_spacing">行间距</string>
 </resources>
