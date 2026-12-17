@@ -179,7 +179,9 @@ internal fun StudioHome(
             }.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(stringResource(section.label), fontFamily = FontFamily.Serif, fontSize = 31.sp)
+            if (section != StudioSection.CATALOG) {
+                Text(stringResource(section.label), fontFamily = FontFamily.Serif, fontSize = 31.sp)
+            }
             when (section) {
                 StudioSection.CATALOG -> {
                     gallery.chunked(2).forEach { row ->
