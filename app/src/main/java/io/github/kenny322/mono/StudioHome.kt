@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -182,7 +183,7 @@ internal fun StudioHome(
             when (section) {
                 StudioSection.CATALOG -> {
                     gallery.chunked(2).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             row.forEach { template ->
                                 TemplateCard(template, Modifier.weight(1f)) {
                                     if (template.style.kind == WidgetKind.SCHEDULE) onOpenSchedule()
@@ -304,11 +305,12 @@ private fun TemplateCard(template: StudioTemplate, modifier: Modifier, open: () 
                 }
             }
         }
-        Text(stringResource(template.label), modifier = Modifier.padding(start = 2.dp), fontWeight = FontWeight.SemiBold)
-        if (template.style.kind.description != template.label) {
-            Text(stringResource(template.style.kind.description), modifier = Modifier.padding(start = 2.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(
+            stringResource(template.label),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, bottom = 4.dp),
+            fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            maxLines = 1, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

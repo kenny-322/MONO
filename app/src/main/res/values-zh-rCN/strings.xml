@@ -90,14 +90,7 @@
     <string name="sage">鼠尾草</string>
     <string name="sky_blue">天蓝色</string>
     <string name="clock">时钟</string>
-    <string name="plans_description">清单</string>
-    <string name="notes_description">主屏幕上的注释</string>
-    <string name="schedule_description">按星期几排列的活动</string>
-    <string name="calendar_description">日、日期和月份</string>
-    <string name="photo_description">000你最喜欢的照片</string>
-    <string name="weather_description">当前状况和预测</string>
     <string name="dashboard">仪表板</string>
-    <string name="dashboard_description">时钟、日历和其他功能</string>
     <string name="glass">玻璃</string>
     <string name="transparent">透明</string>
     <string name="color">颜色</string>

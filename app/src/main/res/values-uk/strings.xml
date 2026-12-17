@@ -90,14 +90,7 @@
     <string name="sage">Шавлія</string>
     <string name="sky_blue">Небесно-блакитний</string>
     <string name="clock">Годинник</string>
-    <string name="plans_description">Контрольний список</string>
-    <string name="notes_description">Нотатки на головному екрані</string>
-    <string name="schedule_description">Події по днях тижня</string>
-    <string name="calendar_description">День, число і місяць</string>
-    <string name="photo_description">Ваше улюблене фото</string>
-    <string name="weather_description">Поточний стан і прогноз</string>
     <string name="dashboard">Приладова панель</string>
-    <string name="dashboard_description">Годинник, календар і додаткові речі</string>
     <string name="glass">скло</string>
     <string name="transparent">Прозорий</string>
     <string name="color">Колір</string>

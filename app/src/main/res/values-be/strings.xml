@@ -90,14 +90,7 @@
     <string name="sage">Шалфей</string>
     <string name="sky_blue">Нябесна-блакітны</string>
     <string name="clock">Гадзіннік</string>
-    <string name="plans_description">Кантрольны спіс</string>
-    <string name="notes_description">Нататкі на галоўным экране</string>
-    <string name="schedule_description">Падзеі па днях тыдня</string>
-    <string name="calendar_description">Дзень, чысло і месяц</string>
-    <string name="photo_description">Ваша любімая фатаграфія</string>
-    <string name="weather_description">Сучасныя ўмовы і прагноз</string>
     <string name="dashboard">Прыборная панэль</string>
-    <string name="dashboard_description">Гадзіннік, каляндар і дапаўненні</string>
     <string name="glass">Шкло</string>
     <string name="transparent">Празрысты</string>
     <string name="color">Колер</string>

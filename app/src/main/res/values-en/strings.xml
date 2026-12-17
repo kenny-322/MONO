@@ -90,14 +90,7 @@
     <string name="sage">Sage</string>
     <string name="sky_blue">Sky blue</string>
     <string name="clock">Clock</string>
-    <string name="plans_description">Checklist</string>
-    <string name="notes_description">Notes on your home screen</string>
-    <string name="schedule_description">Events by day of the week</string>
-    <string name="calendar_description">Day, date, and month</string>
-    <string name="photo_description">Your favorite photo</string>
-    <string name="weather_description">Current conditions and forecast</string>
     <string name="dashboard">Dashboard</string>
-    <string name="dashboard_description">Clock, calendar, and extras</string>
     <string name="glass">Glass</string>
     <string name="transparent">Transparent</string>
     <string name="color">Color</string>

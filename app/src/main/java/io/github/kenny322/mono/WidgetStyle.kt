@@ -8,15 +8,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-internal enum class WidgetKind(val title: Int, val symbol: String, val description: Int) {
-    CLOCK(R.string.clock, "◷", R.string.time_and_date),
-    PLAN(R.string.plans, "✓", R.string.plans_description),
-    NOTE(R.string.notes, "≡", R.string.notes_description),
-    SCHEDULE(R.string.schedule, "▤", R.string.schedule_description),
-    CALENDAR(R.string.calendar, "▦", R.string.calendar_description),
-    PHOTO(R.string.photo_widget, "▧", R.string.photo_description),
-    WEATHER(R.string.weather, "☁", R.string.weather_description),
-    BOARD(R.string.dashboard, "▥", R.string.dashboard_description)
+internal enum class WidgetKind(val title: Int, val symbol: String) {
+    CLOCK(R.string.clock, "◷"),
+    PLAN(R.string.plans, "✓"),
+    NOTE(R.string.notes, "≡"),
+    SCHEDULE(R.string.schedule, "▤"),
+    CALENDAR(R.string.calendar, "▦"),
+    PHOTO(R.string.photo_widget, "▧"),
+    WEATHER(R.string.weather, "☁"),
+    BOARD(R.string.dashboard, "▥")
 }
 
 internal enum class Backdrop(val title: Int) {

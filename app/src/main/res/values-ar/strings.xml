@@ -90,14 +90,7 @@
     <string name="sage">حكيم</string>
     <string name="sky_blue">السماء الزرقاء</string>
     <string name="clock">الساعة</string>
-    <string name="plans_description">قائمة التحقق</string>
-    <string name="notes_description">ملاحظات على شاشتك الرئيسية</string>
-    <string name="schedule_description">الأحداث حسب يوم الأسبوع</string>
-    <string name="calendar_description">اليوم والتاريخ والشهر</string>
-    <string name="photo_description">صورتك المفضلة</string>
-    <string name="weather_description">الظروف الحالية والتوقعات</string>
     <string name="dashboard">لوحة القيادة</string>
-    <string name="dashboard_description">الساعة والتقويم والإضافات</string>
     <string name="glass">زجاج</string>
     <string name="transparent">شفاف</string>
     <string name="color">اللون</string>

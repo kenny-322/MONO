@@ -97,14 +97,7 @@
     <string name="sage">Шалфей</string>
     <string name="sky_blue">Голубой</string>
     <string name="clock">Часы</string>
-    <string name="plans_description">Задачи с отметками</string>
-    <string name="notes_description">Текст на рабочем столе</string>
-    <string name="schedule_description">События по дням недели</string>
-    <string name="calendar_description">День недели, дата и месяц</string>
-    <string name="photo_description">Любимый кадр</string>
-    <string name="weather_description">Сейчас и на неделе</string>
     <string name="dashboard">Комбинированный</string>
-    <string name="dashboard_description">Часы, календарь и мини-модули</string>
     <string name="glass">Стекло</string>
     <string name="transparent">Прозрачный</string>
     <string name="color">Цвет</string>
