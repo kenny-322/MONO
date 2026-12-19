@@ -28,7 +28,6 @@ jobs:
           MONO_KEYSTORE_PASSWORD: ${{ secrets.MONO_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          export MONO_VERSION_CODE="$GITHUB_RUN_NUMBER"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             export MONO_VERSION_NAME="${GITHUB_REF_NAME#v}"
           fi
