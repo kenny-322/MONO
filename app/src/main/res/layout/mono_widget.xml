@@ -76,6 +76,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
+        <LinearLayout
+            android:id="@+id/task_rows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
         <ImageView
             android:id="@+id/month"
             android:layout_width="match_parent"

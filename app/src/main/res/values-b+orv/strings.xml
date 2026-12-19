@@ -89,4 +89,6 @@
     <string name="schedule_next_page">Послѣдующий листъ дѣлъ</string>
     <string name="schedule_first_page">Первый листъ дѣлъ</string>
     <string name="schedule_row_spacing">Промежутокъ межъ строками</string>
+    <string name="reset_text_style">Возвратити обликъ</string>
+    <string name="reset_block_position">Возвратити мѣсто</string>
 </resources>

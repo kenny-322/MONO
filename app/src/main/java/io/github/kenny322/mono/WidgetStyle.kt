@@ -62,8 +62,8 @@ internal data class WidgetStyle(
     val calendar: Boolean = true,
     val clockWeather: Boolean = false,
     val monthGrid: Boolean = false,
-    val ink: Int = Color.rgb(246, 246, 250),
-    val background: Int = Color.rgb(50, 52, 61),
+    val ink: Int = 0xFFF6F6FA.toInt(),
+    val background: Int = 0xFF32343D.toInt(),
     val saturation: Int = 100,
     val brightness: Int = 100,
     val border: Boolean = true,
@@ -82,6 +82,7 @@ internal data class WidgetStyle(
     val slideshowSince: Long = 0,
     val font: WidgetFont = WidgetFont.SYSTEM,
     val recordId: String? = null,
+    val typography: Map<WidgetPart, PartText> = emptyMap(),
     val placement: Map<WidgetPart, WidgetOffset> = emptyMap()
 ) {
     fun displayTitle(context: Context): String = if (kind == WidgetKind.PLAN) {
@@ -121,6 +122,9 @@ internal data class WidgetStyle(
         .put("title", title).put("note", note).put("photos", JSONArray(photos)).put("photoFit", photoFit.name)
         .put("photoEnabled", photoEnabled).put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
         .put("font", font.name).put("recordId", recordId)
+        .put("typography", JSONObject().apply {
+            typography.forEach { (part, text) -> put(part.name, text.json()) }
+        })
         .put("placement", JSONObject().apply {
             placement.forEach { (part, position) ->
                 put(part.name, JSONObject().put("x", position.x).put("y", position.y))
@@ -152,6 +156,17 @@ internal data class WidgetStyle(
                 else -> base.ink
             }
             val items = json.optJSONArray("tasks") ?: JSONArray()
+            val positions = readPlacement(json.optJSONObject("placement")).toMutableMap()
+            // Older versions moved the city with the forecast and tasks with the note.
+            if (!json.has("typography")) {
+                if (base.kind == WidgetKind.WEATHER) {
+                    positions[WidgetPart.WEATHER]?.let { positions[WidgetPart.CITY] = it }
+                }
+                if (base.kind == WidgetKind.PLAN || base.kind == WidgetKind.BOARD) {
+                    positions[WidgetPart.CONTENT]?.let { positions[WidgetPart.TASKS] = it }
+                    if (base.kind == WidgetKind.PLAN) positions.remove(WidgetPart.CONTENT)
+                }
+            }
             return base.copy(
                 backdrop = json.enum("backdrop", if (json.has("glass")) {
                     if (json.optBoolean("glass")) Backdrop.GLASS else Backdrop.CLEAR
@@ -191,7 +206,8 @@ internal data class WidgetStyle(
                 slideshowSince = json.optLong("slideshowSince"),
                 font = json.enum("font", base.font),
                 recordId = json.optString("recordId").takeIf(photoName::matches),
-                placement = readPlacement(json.optJSONObject("placement"))
+                typography = readPartText(json.optJSONObject("typography")),
+                placement = positions
             )
         }
     }

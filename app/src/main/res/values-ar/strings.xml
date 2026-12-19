@@ -235,4 +235,6 @@
     <string name="move_down">تحريك لأسفل</string>
     <string name="move_right">تحريك لليمين</string>
     <string name="reset_position">إعادة ضبط الموضع</string>
+    <string name="reset_text_style">إعادة ضبط تنسيق النص</string>
+    <string name="reset_block_position">إعادة ضبط الموضع</string>
 </resources>

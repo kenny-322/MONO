@@ -235,4 +235,6 @@
     <string name="move_down">Посунути вниз</string>
     <string name="move_right">Посунути праворуч</string>
     <string name="reset_position">Скинути положення</string>
+    <string name="reset_text_style">Скинути оформлення</string>
+    <string name="reset_block_position">Скинути положення</string>
 </resources>

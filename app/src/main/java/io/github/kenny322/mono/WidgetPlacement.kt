@@ -14,8 +14,12 @@ import kotlin.math.roundToInt
 
 internal enum class WidgetPart(val label: Int, vararg val views: Int) {
     TIME(R.string.clock, R.id.clock),
-    DATE(R.string.date, R.id.calendar),
-    WEATHER(R.string.weather, R.id.clock_weather_side, R.id.clock_weather_below, R.id.heading),
+    DATE(R.string.date, R.id.calendar, R.id.schedule_date),
+    WEATHER(R.string.weather, R.id.clock_weather_side, R.id.clock_weather_below),
+    CITY(R.string.city, R.id.heading),
+    WEEK(R.string.day_of_week, R.id.schedule_week),
+    EVENTS(R.string.schedule, R.id.schedule_events),
+    TASKS(R.string.plans, R.id.task_rows),
     MONTH(R.string.calendar, R.id.month),
     BATTERY(R.string.battery, R.id.battery),
     PROGRESS(R.string.completed, R.id.progress),
@@ -36,11 +40,12 @@ internal fun readPlacement(json: JSONObject?): Map<WidgetPart, WidgetOffset> =
 internal fun RemoteViews.place(
     context: Context, id: Int, style: WidgetStyle, part: WidgetPart, paddingStart: Int = 0, paddingTop: Int = 0, margin: Int = 0
 ) {
-    val offset = style.placement[part] ?: return
+    // Launchers can reapply RemoteViews to a previously moved block.
+    val offset = style.placement[part] ?: WidgetOffset()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         setViewLayoutMargin(id, RemoteViews.MARGIN_LEFT, (margin + offset.x).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
         setViewLayoutMargin(id, RemoteViews.MARGIN_RIGHT, (margin - offset.x).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
-        setViewLayoutMargin(id, RemoteViews.MARGIN_TOP, (margin + offset.y).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+        setViewLayoutMargin(id, RemoteViews.MARGIN_TOP, (margin + offset.y + (if (part == WidgetPart.MONTH) 6 else 0)).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
         setViewLayoutMargin(id, RemoteViews.MARGIN_BOTTOM, (margin - offset.y).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
     } else {
         val density = context.resources.displayMetrics.density
@@ -54,6 +59,7 @@ internal fun RemoteViews.place(
 
 internal class PlacementPreview(context: Context) : FrameLayout(context) {
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x75AEDFFF; strokeWidth = resources.displayMetrics.density }
+    private val outline = Paint(line).apply { style = Paint.Style.STROKE }
     var selected: WidgetPart? = null
     var choose: (WidgetPart) -> Unit = {}
     var weatherOnly = false
@@ -77,6 +83,13 @@ internal class PlacementPreview(context: Context) : FrameLayout(context) {
         fun anchors(part: WidgetPart) = (if (part == WidgetPart.WEATHER && weatherOnly) part.views.toList() + R.id.body else part.views.toList()).mapNotNull { id ->
             val view = findViewById<View>(id)?.takeIf { it.isShown } ?: return@mapNotNull null
             val point = IntArray(2).also(view::getLocationInWindow)
+            if (part == active && view.width > 0 && view.height > 0) {
+                val left = (point[0] - origin[0]).toFloat()
+                val top = (point[1] - origin[1]).toFloat()
+                val radius = 6 * resources.displayMetrics.density
+                canvas.drawRoundRect(left, top, left + view.width * layout.scaleX,
+                    top + view.height * layout.scaleY, radius, radius, outline)
+            }
             val x = point[0] - origin[0] + view.paddingLeft * layout.scaleX
             val y = point[1] - origin[1] + view.paddingTop * layout.scaleY
             x to y

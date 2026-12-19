@@ -242,4 +242,6 @@
     <string name="move_down">Сдвинуть вниз</string>
     <string name="move_right">Сдвинуть вправо</string>
     <string name="reset_position">Вернуть по умолчанию</string>
+    <string name="reset_text_style">Сбросить оформление</string>
+    <string name="reset_block_position">Сбросить положение</string>
 </resources>

@@ -56,7 +56,11 @@ internal fun scheduleWidgetViews(
     val day = WeekDay.of(date)
     val locale = context.studioDateLocale
     val use24Hours = uses24HourClock(context, SettingsStore(context).read().clock)
-    val layout = scheduleLayout(width, height, style.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty(), style.scheduleRowSpacing)
+    val header = style.partStyle(WidgetPart.DATE)
+    val week = style.partStyle(WidgetPart.WEEK)
+    val rows = style.partStyle(WidgetPart.EVENTS)
+    val labelStyle = style.partStyle(WidgetPart.CAPTION)
+    val layout = scheduleLayout(width, height, rows.bodySize, context.resources.configuration.fontScale, caption.isNotEmpty(), style.scheduleRowSpacing)
     val events = schedule.eventsOn(day)
     val page = schedulePage(events.size, layout.eventsHeight, layout.rowHeight, selection?.offset ?: 0, layout.pageButtonMaxHeight)
     val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
@@ -71,10 +75,14 @@ internal fun scheduleWidgetViews(
         val metrics = context.resources.displayMetrics
         val horizontal = metrics.pixels(layout.horizontalPadding)
         val vertical = metrics.pixels(layout.verticalPadding)
+        place(context, R.id.schedule_date, style, WidgetPart.DATE)
+        place(context, R.id.schedule_week, style, WidgetPart.WEEK)
+        place(context, R.id.schedule_events, style, WidgetPart.EVENTS)
+        place(context, R.id.photo_caption, style, WidgetPart.CAPTION)
         setViewPadding(R.id.schedule_layout, horizontal, vertical, horizontal, vertical)
         val headerHeight = metrics.pixels(layout.headerHeight)
         setInt(R.id.schedule_date, "setHeight", headerHeight)
-        text(R.id.schedule_date, heading, style.ink, layout.dateSize, Gravity.CENTER, style.font)
+        text(R.id.schedule_date, heading, header.ink, style.partText(WidgetPart.DATE).size(layout.dateSize), Gravity.CENTER, header.font)
         setContentDescription(R.id.schedule_date, context.getString(R.string.pick_day_description, context.getString(day.label), dateText))
         show(R.id.schedule_previous, !layout.showsWeek)
         show(R.id.schedule_next, !layout.showsWeek)
@@ -101,7 +109,7 @@ internal fun scheduleWidgetViews(
                 val candidate = option.inWeekOf(date)
                 val cell = RemoteViews(context.packageName, R.layout.widget_schedule_cell).apply {
                     setInt(R.id.schedule_day, "setHeight", weekHeight)
-                    text(R.id.schedule_day, context.getString(option.compact), style.ink, 12, Gravity.CENTER, style.font)
+                    text(R.id.schedule_day, context.getString(option.compact), week.ink, style.partText(WidgetPart.WEEK).size(12), Gravity.CENTER, week.font)
                     if (candidate == date) {
                         setInt(R.id.schedule_day, "setBackgroundResource", R.drawable.schedule_selected_day)
                     }
@@ -114,7 +122,7 @@ internal fun scheduleWidgetViews(
 
         removeAllViews(R.id.schedule_events)
         if (events.isEmpty()) {
-            addView(R.id.schedule_events, scheduleMessage(context, style, context.getString(R.string.no_events), layout.eventSize, layout.rowHeight))
+            addView(R.id.schedule_events, scheduleMessage(context, rows, context.getString(R.string.no_events), layout.eventSize, layout.rowHeight))
         }
         events.subList(page.start, page.endExclusive).forEach { event ->
             val eventTime = if (event.showTime) scheduleTime(event, use24Hours, locale) else null
@@ -133,8 +141,8 @@ internal fun scheduleWidgetViews(
                 }
                 setInt(R.id.event_indicator, "setColorFilter", event.tint.color ?: style.ink)
                 show(R.id.event_time, eventTime != null)
-                if (eventTime != null) text(R.id.event_time, eventTime, style.ink, pageTextSize, Gravity.START, style.font)
-                text(R.id.event_label, label, style.ink, pageTextSize, Gravity.START, style.font)
+                if (eventTime != null) text(R.id.event_time, eventTime, rows.ink, pageTextSize, Gravity.START, rows.font)
+                text(R.id.event_label, label, rows.ink, pageTextSize, Gravity.START, rows.font)
                 val description = when {
                     done && eventTime != null -> context.getString(R.string.completed_event_description, eventTime, event.text)
                     done -> "${event.text}, ${context.getString(R.string.completed)}"
@@ -166,7 +174,7 @@ internal fun scheduleWidgetViews(
         show(R.id.photo_caption, layout.captionHeight > 0)
         if (layout.captionHeight > 0) {
             setInt(R.id.photo_caption, "setHeight", metrics.pixels(layout.captionHeight))
-            text(R.id.photo_caption, caption, style.ink, 10, Gravity.START, style.font)
+            text(R.id.photo_caption, caption, labelStyle.ink, style.partText(WidgetPart.CAPTION).size(10), Gravity.START, labelStyle.font)
         }
         if (id != null) {
             setOnClickPendingIntent(R.id.widget_root, widgetShortcut(context, id, WidgetShortcut.SCHEDULE))

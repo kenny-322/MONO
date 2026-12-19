@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -111,11 +112,11 @@ internal fun StudioEditor(
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
     val advancedAnchor = remember { BringIntoViewRequester() }
-    val placementAnchor = remember { BringIntoViewRequester() }
+
     LaunchedEffect(selectedPart) {
         if (selectedPart != null) {
             androidx.compose.runtime.withFrameNanos { }
-            placementAnchor.bringIntoView()
+            scroll.animateScrollTo(0)
         }
     }
 
@@ -216,11 +217,11 @@ internal fun StudioEditor(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     selectedPart?.let { part ->
-                        PlacementControls(part, { dx, dy ->
+                        PlacementControls(part, style, change, { dx, dy ->
                             val old = style.placement[part] ?: WidgetOffset()
                             change(style.copy(placement = style.placement + (part to old.move(dx, dy))))
                         }, reset = { change(style.copy(placement = style.placement - part)) },
-                            close = { selectedPart = null }, modifier = Modifier.bringIntoViewRequester(placementAnchor))
+                            close = { selectedPart = null })
                     }
                     ChoiceRow(WidgetSize.entries, previewSize, { stringResource(it.title) }) {
                         previewSize = it
@@ -311,30 +312,68 @@ private fun LivePreview(
 
 @Composable
 private fun PlacementControls(
-    part: WidgetPart, move: (Int, Int) -> Unit, reset: () -> Unit, close: () -> Unit, modifier: Modifier
+    part: WidgetPart, style: WidgetStyle, change: (WidgetStyle) -> Unit,
+    move: (Int, Int) -> Unit, reset: () -> Unit, close: () -> Unit
 ) {
-    GlassPanel(modifier) {
+    val text = style.partText(part)
+    fun update(next: PartText) {
+        val map = if (next == PartText()) style.typography - part else style.typography + (part to next)
+        change(style.copy(typography = map))
+    }
+    val maxScale = when (part) {
+        WidgetPart.TIME -> if (style.autoClockSize) 100 else 180
+        WidgetPart.MONTH -> 124
+        WidgetPart.WEEK -> 140
+        WidgetPart.DATE -> if (style.kind == WidgetKind.SCHEDULE) 130 else 180
+        WidgetPart.CAPTION -> if (style.kind == WidgetKind.SCHEDULE) 130 else 180
+        else -> 180
+    }
+    GlassPanel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(part.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = close) { Text(stringResource(R.string.done)) }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            PlacementArrow("←", R.string.move_left) { move(-2, 0) }
-            PlacementArrow("↑", R.string.move_up) { move(0, -2) }
-            PlacementArrow("↓", R.string.move_down) { move(0, 2) }
-            PlacementArrow("→", R.string.move_right) { move(2, 0) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlacementArrow(Modifier.weight(1f), 180f, R.string.move_left) { move(-2, 0) }
+            PlacementArrow(Modifier.weight(1f), -90f, R.string.move_up) { move(0, -2) }
+            PlacementArrow(Modifier.weight(1f), 90f, R.string.move_down) { move(0, 2) }
+            PlacementArrow(Modifier.weight(1f), 0f, R.string.move_right) { move(2, 0) }
         }
-        TextButton(onClick = reset) { Text(stringResource(R.string.reset_position)) }
+        if (style.placement[part] != null) {
+            TextButton(onClick = reset) { Text(stringResource(R.string.reset_block_position)) }
+        }
+        SettingSlider(stringResource(R.string.text_size), text.scale.coerceAtMost(maxScale), 50..maxScale, "%") {
+            update(text.copy(scale = it))
+        }
+        Text(stringResource(R.string.font))
+        ChoiceRow(WidgetFont.entries, text.font ?: style.font, { stringResource(it.title) }) {
+            update(text.copy(font = it))
+        }
+        val defaultInk = if (part == WidgetPart.CAPTION && style.kind != WidgetKind.SCHEDULE) 0xFFF2F2F4.toInt() else style.ink
+        ColorSetting(stringResource(R.string.text_color), text.ink ?: defaultInk) { update(text.copy(ink = it)) }
+        SettingSlider(stringResource(R.string.opacity), text.opacity, 0..100, "%") { update(text.copy(opacity = it)) }
+        TextButton(onClick = { update(PartText()) }, enabled = part in style.typography) {
+            Text(stringResource(R.string.reset_text_style))
+        }
     }
 }
 
 @Composable
-private fun PlacementArrow(symbol: String, description: Int, move: () -> Unit) {
+private fun PlacementArrow(modifier: Modifier, angle: Float, description: Int, move: () -> Unit) {
     val label = stringResource(description)
-    androidx.compose.material3.IconButton(onClick = move, modifier = Modifier.semantics {
-        contentDescription = label
-    }) {
-        Text(symbol, style = MaterialTheme.typography.titleLarge)
+    val color = MaterialTheme.colorScheme.onSurface
+    Box(modifier.height(48.dp).clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = .065f))
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = move)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.width(20.dp).height(20.dp).rotate(angle)) {
+            fun stroke(x: Float, y: Float) = drawLine(color.copy(alpha = .84f),
+                androidx.compose.ui.geometry.Offset(x.dp.toPx(), y.dp.toPx()),
+                androidx.compose.ui.geometry.Offset(17.dp.toPx(), 10.dp.toPx()),
+                1.7.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            stroke(3f, 10f)
+            stroke(11f, 4f)
+            stroke(11f, 16f)
+        }
     }
 }
 

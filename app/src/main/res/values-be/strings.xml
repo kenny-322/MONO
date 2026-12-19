@@ -235,4 +235,6 @@
     <string name="move_down">Пасунуць уніз</string>
     <string name="move_right">Пасунуць управа</string>
     <string name="reset_position">Скінуць пазіцыю</string>
+    <string name="reset_text_style">Скінуць афармленне</string>
+    <string name="reset_block_position">Скінуць становішча</string>
 </resources>

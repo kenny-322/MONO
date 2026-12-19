@@ -235,4 +235,6 @@
     <string name="move_down">下移</string>
     <string name="move_right">右移</string>
     <string name="reset_position">重置位置</string>
+    <string name="reset_text_style">重置文字样式</string>
+    <string name="reset_block_position">重置位置</string>
 </resources>

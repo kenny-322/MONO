@@ -371,26 +371,37 @@ internal fun widgetViews(
     }
     val gravity = if (style.align == WidgetAlign.CENTER) Gravity.CENTER else Gravity.START
     val use24h = uses24HourClock(context, settings.clock)
-    val dateSize = if (withClock) minOf(style.bodySize, 17) else style.bodySize
+    val forecast = style.partStyle(WidgetPart.WEATHER)
+    val weatherText = style.partText(WidgetPart.WEATHER)
+    val city = style.partStyle(WidgetPart.CITY)
+    val citySize = style.partText(WidgetPart.CITY).size(minOf(style.bodySize + 2, 22))
+    val progress = style.partStyle(WidgetPart.PROGRESS)
+    val progressSize = style.partText(WidgetPart.PROGRESS).size(12)
+    val dateSize = style.partText(WidgetPart.DATE).size(if (withClock) minOf(style.bodySize, 17) else style.bodySize)
+    val content = if (style.kind == WidgetKind.WEATHER) forecast else style.partStyle(WidgetPart.CONTENT)
+    val tasks = style.partStyle(WidgetPart.TASKS)
     val rightInset = when {
         weatherSide -> 90
         battery != null -> 58
         else -> 0
     }
     val clockWidth = width - 28 - rightInset
-    val weatherBelowHeight = if (weatherBelow) 25 else 0
+    val weatherBelowHeight = if (weatherBelow) weatherText.size(14) + 11 else 0
     val spareHeight = height - 12 - (if (withDate) dateSize * 2 + 5 else 0) - weatherBelowHeight -
-        (if (withMonth) 110 else 0) - (if (withProgress) 21 else 0) -
+        (if (withMonth) 110 else 0) - (if (withProgress) progressSize + 9 else 0) -
         (if (style.kind == WidgetKind.BOARD && (style.tasks.isNotEmpty() || style.note.isNotBlank())) 25 else 0)
-    val timeSize = if (withClock) clockSize(context, style, use24h, clockWidth, spareHeight) else 42
+    val timeSize = if (withClock) clockSize(context, style.partStyle(WidgetPart.TIME), use24h, clockWidth, spareHeight) else 42
     return RemoteViews(context.packageName, R.layout.mono_widget).apply {
         show(R.id.glass, surface != null)
         if (surface != null) setImageViewBitmap(R.id.glass, surface)
         show(R.id.content, withContent)
         show(R.id.photo_caption, caption.isNotBlank())
-        if (caption.isNotBlank()) text(R.id.photo_caption, caption, 0xFFF2F2F4.toInt(), 11, Gravity.START, style.font)
+        if (caption.isNotBlank()) {
+            val label = style.partText(WidgetPart.CAPTION)
+            text(R.id.photo_caption, caption, label.color(0xFFF2F2F4.toInt()), label.size(11), Gravity.START, label.font ?: style.font)
+        }
         show(R.id.heading, heading.isNotBlank())
-        text(R.id.heading, heading, style.ink, minOf(style.bodySize + 2, 22), gravity, style.font)
+        text(R.id.heading, heading, city.ink, citySize, gravity, city.font)
         removeAllViews(R.id.clock_slot)
         show(R.id.clock_slot, withClock || withDate)
         if (withClock || withDate) {
@@ -404,16 +415,17 @@ internal fun widgetViews(
         val batteryInset = if (battery == null) 0 else (16 * density).roundToInt()
         setViewPadding(R.id.clock_weather_side, (7 * density).roundToInt(), batteryInset, 0, 0)
         if (weatherSide) {
-            addView(R.id.clock_weather_side, compactWeatherViews(context, weather, style, settings.fahrenheit, height >= 90))
+            addView(R.id.clock_weather_side, compactWeatherViews(context, weather, forecast, settings.fahrenheit, height >= 90))
         } else if (weatherBelow) {
             val row = if (weather != null) weatherRow(context, temperature(weather.temperature, settings.fahrenheit),
-                weatherSign(weather.code), "", style.copy(bodySize = minOf(style.bodySize, 14)))
-            else line(context, context.getString(R.string.weather_unavailable), style, gravity, 1)
+                weatherSign(weather.code), "", forecast.copy(bodySize = weatherText.size(minOf(style.bodySize, 14))))
+            else line(context, context.getString(R.string.weather_unavailable), forecast, gravity, 1)
             addView(R.id.clock_weather_below, row)
         }
         show(R.id.battery, battery != null)
         if (battery != null) {
-            text(R.id.battery, "$battery%", style.ink, 12, Gravity.START)
+            val charge = style.partStyle(WidgetPart.BATTERY)
+            text(R.id.battery, "$battery%", charge.ink, style.partText(WidgetPart.BATTERY).size(12), Gravity.START, charge.font)
             setContentDescription(R.id.battery, context.getString(R.string.battery_description, battery))
         }
         val headerInset = if (battery != null && !weatherSide) (58 * density).roundToInt() else 0
@@ -422,38 +434,40 @@ internal fun widgetViews(
         show(R.id.month, withMonth)
         if (withMonth) {
             val today = LocalDate.now()
-            setImageViewBitmap(R.id.month, monthBitmap(context, width, style.ink, today, style.font))
+            val grid = style.partStyle(WidgetPart.MONTH)
+            setImageViewBitmap(R.id.month, monthBitmap(context, width, grid.ink, today, grid.font, style.partText(WidgetPart.MONTH).size(21)))
             setContentDescription(R.id.month, today.month.getDisplayName(TextStyle.FULL_STANDALONE, context.studioDateLocale))
         }
         show(R.id.progress, withProgress)
         if (withProgress) {
-            text(R.id.progress, context.getString(R.string.plan_progress, style.tasks.count { it.done }, style.tasks.size), style.ink, 12, gravity, style.font)
+            text(R.id.progress, context.getString(R.string.plan_progress, style.tasks.count { it.done }, style.tasks.size), progress.ink, progressSize, gravity, progress.font)
         }
 
         removeAllViews(R.id.body)
+        removeAllViews(R.id.task_rows)
         var freeHeight = height - 14 - weatherBelowHeight - (if (withClock) timeSize + 4 else 0) -
-            (if (withDate) dateSize * 2 + 4 else 0) - (if (heading.isNotBlank()) 25 else 0) -
-            (if (withProgress) 21 else 0) - (if (withMonth) 110 else 0)
-        val rowHeight = style.bodySize + 7
+            (if (withDate) dateSize * 2 + 4 else 0) - (if (heading.isNotBlank()) citySize + 8 else 0) -
+            (if (withProgress) progressSize + 9 else 0) - (if (withMonth) 110 else 0)
+        val rowHeight = content.bodySize + 7
         if (style.kind == WidgetKind.WEATHER) {
             if (weather == null) {
                 val emptyText = if (id == null) context.getString(R.string.forecast_unavailable) else context.getString(R.string.forecast_open_mono)
-                addView(R.id.body, line(context, emptyText, style, gravity, 2))
+                addView(R.id.body, line(context, emptyText, forecast, gravity, 2))
             } else {
                 val sign = weatherSign(weather.code)
                 val age = System.currentTimeMillis() - weather.storedAt
                 val conditionLabel = context.getString(sign.caption).let {
                     if (age > 3 * 60 * 60_000L) context.getString(R.string.cached_weather, it) else it
                 }
-                val degreesSize = minOf(timeSize, 44)
+                val degreesSize = weatherText.size(minOf(timeSize, 44))
                 addView(R.id.body, weatherRow(context, temperature(weather.temperature, settings.fahrenheit),
-                    sign, "", style.copy(bodySize = degreesSize), large = true))
-                addView(R.id.body, line(context, conditionLabel, style, gravity, 1))
+                    sign, "", forecast.copy(bodySize = degreesSize), large = true))
+                addView(R.id.body, line(context, conditionLabel, forecast, gravity, 1))
                 if (height >= 160) {
-                    val count = ((freeHeight - degreesSize - rowHeight) / rowHeight).coerceIn(1, 4)
+                    val count = ((freeHeight - degreesSize - rowHeight) / rowHeight).coerceIn(0, 4)
                     weather.days.take(count).forEach { day ->
                         val range = "${temperature(day.high, settings.fahrenheit)} / ${temperature(day.low, settings.fahrenheit)}"
-                        addView(R.id.body, weatherRow(context, day.weekday(context.studioDateLocale), weatherSign(day.code), range, style))
+                        addView(R.id.body, weatherRow(context, day.weekday(context.studioDateLocale), weatherSign(day.code), range, forecast))
                     }
                 }
             }
@@ -461,30 +475,32 @@ internal fun widgetViews(
         if (style.kind == WidgetKind.NOTE || (style.kind == WidgetKind.BOARD && style.note.isNotBlank() && freeHeight >= rowHeight)) {
             val lines = (freeHeight / rowHeight).coerceIn(1, if (style.kind == WidgetKind.BOARD) 2 else 10)
             val note = style.note.ifBlank { context.getString(R.string.widget_add_note) }
-            val noteRow = line(context, note, style, gravity, lines)
+            val noteRow = line(context, note, content, gravity, lines)
             if (id != null) noteRow.setOnClickPendingIntent(R.id.line, widgetShortcut(context, id, WidgetShortcut.NOTE))
             addView(R.id.body, noteRow)
             freeHeight -= note.lines().size.coerceAtMost(lines) * rowHeight
         }
-        if (isPlan && (style.kind == WidgetKind.PLAN || freeHeight >= rowHeight)) {
-            val limit = (freeHeight / rowHeight).coerceIn(1, 8)
+        val taskHeight = tasks.bodySize + 7
+        if (isPlan && (style.kind == WidgetKind.PLAN || freeHeight >= taskHeight)) {
+            val limit = (freeHeight / taskHeight).coerceIn(1, 8)
             val items = style.tasks.take(limit)
             if (items.isEmpty() && style.kind == WidgetKind.PLAN) {
-                addView(R.id.body, line(context, context.getString(R.string.widget_add_task), style, gravity, 2))
+                addView(R.id.task_rows, line(context, context.getString(R.string.widget_add_task), tasks, gravity, 2))
             }
             items.forEach { item ->
                 val label = (if (item.done) "✓  " else "○  ") + item.text
                 val styledLabel = if (item.done) SpannableString(label).apply {
                     setSpan(StrikethroughSpan(), 3, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 } else label
-                val row = line(context, styledLabel, style, gravity, 1)
+                val row = line(context, styledLabel, tasks, gravity, 1)
                 if (id != null) row.setOnClickPendingIntent(R.id.line, widgetShortcut(context, id, WidgetShortcut.PLAN))
-                addView(R.id.body, row)
+                addView(R.id.task_rows, row)
             }
         }
         place(context, R.id.photo_caption, style, WidgetPart.CAPTION, (8 * density).roundToInt(),
             (4 * density).roundToInt(), margin = 9)
-        place(context, R.id.heading, style, WidgetPart.WEATHER)
+        place(context, R.id.heading, style, WidgetPart.CITY)
+        place(context, R.id.task_rows, style, WidgetPart.TASKS)
         place(context, R.id.clock_weather_side, style, WidgetPart.WEATHER, (7 * density).roundToInt(), batteryInset)
         place(context, R.id.clock_weather_below, style, WidgetPart.WEATHER)
         place(context, R.id.battery, style, WidgetPart.BATTERY, paddingTop = density.roundToInt())
@@ -538,14 +554,16 @@ private fun clockSize(context: Context, style: WidgetStyle, use24h: Boolean, wid
     val widthFit = width / (textRatio * fontScale)
     val heightFit = height / (1.12f * fontScale)
     val maximum = minOf(widthFit, heightFit).toInt().coerceIn(18, 100)
-    return if (style.autoClockSize) maximum else minOf(style.size, maximum)
+    return style.partText(WidgetPart.TIME).size(if (style.autoClockSize) maximum else style.size).coerceIn(10, maximum)
 }
 
 private fun clockViews(
     context: Context, style: WidgetStyle, clock: Boolean, date: Boolean, timeSize: Int, dateSize: Int,
     gravity: Int, timeFormat: ClockFormat, widgetId: Int?
 ): RemoteViews {
-    val layout = when (style.font) {
+    val timeText = style.partStyle(WidgetPart.TIME)
+    val dateText = style.partStyle(WidgetPart.DATE)
+    val layout = when (timeText.font) {
         WidgetFont.SYSTEM -> R.layout.widget_clock_system
         WidgetFont.SANS -> R.layout.widget_clock_sans
         WidgetFont.SERIF -> R.layout.widget_clock_serif
@@ -562,7 +580,7 @@ private fun clockViews(
         }
         show(R.id.clock, clock)
         if (clock) {
-            text(R.id.clock, null, style.ink, timeSize, gravity)
+            text(R.id.clock, null, timeText.ink, timeSize, gravity)
             setCharSequence(R.id.clock, "setFormat12Hour", if (timeFormat == ClockFormat.H24) "HH:mm" else "h:mm a")
             setCharSequence(R.id.clock, "setFormat24Hour", if (timeFormat == ClockFormat.H12) "h:mm a" else "HH:mm")
         }
@@ -570,7 +588,7 @@ private fun clockViews(
         if (date) {
             val locale = context.studioDateLocale
             val formatted = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale))
-            text(R.id.calendar, formatted, style.ink, dateSize, gravity)
+            text(R.id.calendar, formatted, dateText.ink, dateSize, gravity, dateText.font)
         }
     }
 }
@@ -583,10 +601,10 @@ private fun compactWeatherViews(context: Context, weather: WeatherReport?, style
     if (sign != null) setImageViewResource(R.id.clock_weather_icon, sign.icon)
     val value = weather?.let { temperature(it.temperature, fahrenheit) }
     show(R.id.clock_weather_degrees, value != null)
-    if (value != null) text(R.id.clock_weather_degrees, value, style.ink, 23, Gravity.END, style.font)
+    if (value != null) text(R.id.clock_weather_degrees, value, style.ink, style.partText(WidgetPart.WEATHER).size(23), Gravity.END, style.font)
     val condition = sign?.let { context.getString(it.caption) } ?: context.getString(R.string.weather_unavailable)
     show(R.id.clock_weather_condition, showCondition || sign == null)
-    text(R.id.clock_weather_condition, condition, style.ink, 11, Gravity.END, style.font)
+    text(R.id.clock_weather_condition, condition, style.ink, style.partText(WidgetPart.WEATHER).size(11), Gravity.END, style.font)
 }
 
 internal fun RemoteViews.show(id: Int, visible: Boolean) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
@@ -650,27 +668,27 @@ private fun weatherRow(
     setContentDescription(R.id.weather_row, listOf(lead, context.getString(sign.caption), tail).filter(String::isNotBlank).joinToString(", "))
 }
 
-private fun monthBitmap(context: Context, widthDp: Int, ink: Int, date: LocalDate, font: WidgetFont): Bitmap {
+private fun monthBitmap(context: Context, widthDp: Int, ink: Int, date: LocalDate, font: WidgetFont, size: Int): Bitmap {
     val width = ((widthDp - 28) * 2).coerceIn(120, 600)
     val height = 208
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 21f; color = ink; typeface = Typeface.create(font.family, Typeface.NORMAL) }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = minOf(size.toFloat(), 26f, width / 10f); color = ink; typeface = Typeface.create(font.family, Typeface.NORMAL) }
     val monthStart = date.withDayOfMonth(1)
     val cell = width / 7f
     WeekDay.entries.forEachIndexed { index, day ->
-        paint.alpha = 160
+        paint.alpha = (ink ushr 24) * 160 / 255
         canvas.drawText(context.getString(day.compact), cell * (index + .5f), 21f, paint)
     }
     for (day in 1..date.lengthOfMonth()) {
         val position = monthStart.dayOfWeek.value - 1 + day - 1
         val x = cell * (position % 7 + .5f)
         val y = 52f + position / 7 * 28
-        paint.alpha = 255
+        paint.alpha = ink ushr 24
         if (day == date.dayOfMonth) {
-            paint.alpha = 65
+            paint.alpha = (ink ushr 24) * 65 / 255
             canvas.drawCircle(x, y - 7f, 14f, paint)
-            paint.alpha = 255
+            paint.alpha = ink ushr 24
         }
         paint.typeface = Typeface.create(font.family, if (day == date.dayOfMonth) Typeface.BOLD else Typeface.NORMAL)
         canvas.drawText(day.toString(), x, y, paint)

@@ -235,4 +235,6 @@
     <string name="move_down">Move down</string>
     <string name="move_right">Move right</string>
     <string name="reset_position">Reset position</string>
+    <string name="reset_text_style">Reset text style</string>
+    <string name="reset_block_position">Reset position</string>
 </resources>
