@@ -229,4 +229,10 @@
     <string name="schedule_next_page">Наступная старонка падзей</string>
     <string name="schedule_first_page">Першая старонка падзей</string>
     <string name="schedule_row_spacing">Інтэрвал паміж радкамі</string>
+    <string name="numbered_schedule">Расклад %1$d</string>
+    <string name="move_left">Пасунуць улева</string>
+    <string name="move_up">Пасунуць уверх</string>
+    <string name="move_down">Пасунуць уніз</string>
+    <string name="move_right">Пасунуць управа</string>
+    <string name="reset_position">Скінуць пазіцыю</string>
 </resources>

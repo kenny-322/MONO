@@ -50,16 +50,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-internal fun rememberWeekSchedule(): WeekSchedule {
+internal fun rememberWeekSchedule(widgetId: Int? = null): WeekSchedule {
     val context = LocalContext.current.applicationContext
     val store = remember(context) { ScheduleStore(context) }
-    var schedule by remember(store) { mutableStateOf(store.read()) }
-    DisposableEffect(store) {
+    var schedule by remember(store, widgetId) { mutableStateOf(store.read(widgetId)) }
+    DisposableEffect(store, widgetId) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == ScheduleStore.SCHEDULE) schedule = store.read()
+            if (key == ScheduleStore.scheduleKey(widgetId)) schedule = store.read(widgetId)
         }
         store.observe(listener)
-        schedule = store.read()
+        schedule = store.read(widgetId)
         onDispose { store.stopObserving(listener) }
     }
     return schedule
@@ -91,7 +91,8 @@ internal fun SchedulePage(
 
 @Composable
 internal fun ScheduleFields(
-    schedule: WeekSchedule, date: LocalDate, select: (LocalDate) -> Unit, startInDayPicker: Boolean = false
+    schedule: WeekSchedule, date: LocalDate, select: (LocalDate) -> Unit, startInDayPicker: Boolean = false,
+    widgetId: Int? = null
 ) {
     val context = LocalContext.current
     val locale = context.studioDateLocale
@@ -107,7 +108,7 @@ internal fun ScheduleFields(
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun editSchedule(change: (WeekSchedule) -> WeekSchedule) {
-        if (storage.update(change)) refreshScheduleWidgets(context.applicationContext)
+        if (storage.update(widgetId, change)) refreshScheduleWidgets(context.applicationContext)
     }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -302,4 +303,32 @@ private fun CopyEventDialog(event: ScheduleEvent, close: () -> Unit, copy: (Set<
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
     )
+}
+
+
+@Composable
+internal fun RecordedSchedule(widgetIds: List<Int>, initialWidget: Int?) {
+    val context = LocalContext.current
+    var choice by rememberSaveable { mutableStateOf(initialWidget) }
+    val selectedWidget = widgetIds.singleOrNull() ?: choice?.takeIf { it in widgetIds }
+    if (widgetIds.size > 1 && selectedWidget == null) {
+        widgetIds.forEachIndexed { index, id ->
+            GlassPanel(onClick = { choice = id }) {
+                Text(stringResource(R.string.numbered_schedule, index + 1))
+            }
+        }
+        return
+    }
+    if (widgetIds.size > 1) {
+        TextButton(onClick = { choice = null }) {
+            Text("‹ " + stringResource(R.string.numbered_schedule, widgetIds.indexOf(selectedWidget) + 1))
+        }
+    }
+    androidx.compose.runtime.key(selectedWidget) {
+        val schedule = rememberWeekSchedule(selectedWidget)
+        var date by rememberSaveable {
+            mutableStateOf((selectedWidget?.let { ScheduleStore(context).selection(it).date } ?: LocalDate.now()).toString())
+        }
+        ScheduleFields(schedule, parseScheduleDate(date) ?: LocalDate.now(), { date = it.toString() }, widgetId = selectedWidget)
+    }
 }

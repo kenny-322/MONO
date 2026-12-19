@@ -81,7 +81,8 @@ internal data class WidgetStyle(
     val photoPlace: String = "",
     val slideshowSince: Long = 0,
     val font: WidgetFont = WidgetFont.SYSTEM,
-    val recordId: String? = null
+    val recordId: String? = null,
+    val placement: Map<WidgetPart, WidgetOffset> = emptyMap()
 ) {
     fun displayTitle(context: Context): String = if (kind == WidgetKind.PLAN) {
         title.takeUnless { it.isBlank() || it == "План на сегодня" } ?: tasks.firstOrNull()?.text ?: context.getString(kind.title)
@@ -120,6 +121,11 @@ internal data class WidgetStyle(
         .put("title", title).put("note", note).put("photos", JSONArray(photos)).put("photoFit", photoFit.name)
         .put("photoEnabled", photoEnabled).put("photoShade", photoShade).put("photoPlace", photoPlace).put("slideshowSince", slideshowSince)
         .put("font", font.name).put("recordId", recordId)
+        .put("placement", JSONObject().apply {
+            placement.forEach { (part, position) ->
+                put(part.name, JSONObject().put("x", position.x).put("y", position.y))
+            }
+        })
         .put("tasks", JSONArray().apply {
             tasks.forEach { put(it.json()) }
         }).toString()
@@ -184,7 +190,8 @@ internal data class WidgetStyle(
                 photoPlace = json.optString("photoPlace").take(55),
                 slideshowSince = json.optLong("slideshowSince"),
                 font = json.enum("font", base.font),
-                recordId = json.optString("recordId").takeIf(photoName::matches)
+                recordId = json.optString("recordId").takeIf(photoName::matches),
+                placement = readPlacement(json.optJSONObject("placement"))
             )
         }
     }
@@ -212,7 +219,7 @@ internal class StyleStore(private val context: Context) {
         ?: WidgetStyle(format = format)
 
     fun saveWidget(id: Int, style: WidgetStyle) {
-        if (style.kind == WidgetKind.SCHEDULE) ScheduleStore(context).read()
+        if (style.kind == WidgetKind.SCHEDULE) ScheduleStore(context).read(id)
         preferences.edit().putString("widget_$id", style.serialize()).apply()
     }
 

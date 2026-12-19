@@ -9,15 +9,19 @@ internal class ScheduleStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("shared_schedule", Context.MODE_PRIVATE)
 
-    fun read(): WeekSchedule = synchronized(lock) {
-        prefs.getString(SCHEDULE, null)?.let(WeekSchedule::read) ?: migrate()
+    fun read(widgetId: Int? = null): WeekSchedule = synchronized(lock) {
+        val key = scheduleKey(widgetId)
+        prefs.getString(key, null)?.let(WeekSchedule::read)
+            ?: if (widgetId == null) migrate() else read().also { schedule ->
+                prefs.edit().putString(key, schedule.json().toString()).apply()
+            }
     }
 
-    fun update(change: (WeekSchedule) -> WeekSchedule): Boolean = synchronized(lock) {
-        val before = read()
+    fun update(widgetId: Int? = null, change: (WeekSchedule) -> WeekSchedule): Boolean = synchronized(lock) {
+        val before = read(widgetId)
         val after = change(before)
         if (after == before) return@synchronized false
-        prefs.edit().putString(SCHEDULE, after.json().toString()).apply()
+        prefs.edit().putString(scheduleKey(widgetId), after.json().toString()).apply()
         true
     }
 
@@ -40,7 +44,7 @@ internal class ScheduleStore(context: Context) {
     }
 
     fun forgetSelection(widgetId: Int) {
-        prefs.edit().remove("day_$widgetId").apply()
+        prefs.edit().remove("day_$widgetId").remove(scheduleKey(widgetId)).apply()
     }
 
     private fun migrate(): WeekSchedule {
@@ -58,7 +62,8 @@ internal class ScheduleStore(context: Context) {
     }
 
     companion object {
-        const val SCHEDULE = "events"
+        private const val SCHEDULE = "events"
+        fun scheduleKey(widgetId: Int?) = if (widgetId == null) SCHEDULE else "${SCHEDULE}_$widgetId"
         private val lock = Any()
     }
 }

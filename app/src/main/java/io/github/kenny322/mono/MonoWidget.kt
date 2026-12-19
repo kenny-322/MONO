@@ -87,7 +87,7 @@ open class MonoWidget : AppWidgetProvider() {
             val store = StyleStore(context)
             val scheduleStore = ScheduleStore(context)
             ids.forEach { id ->
-                if (store.widget(id).kind == WidgetKind.SCHEDULE) scheduleStore.read()
+                if (store.widget(id).kind == WidgetKind.SCHEDULE) scheduleStore.read(id)
                 store.remove(id)
                 scheduleStore.forgetSelection(id)
             }
@@ -143,7 +143,7 @@ class ScheduleActionReceiver : BroadcastReceiver() {
             if (style.kind != WidgetKind.SCHEDULE) return@enqueue
             val store = ScheduleStore(context)
             if (event != null && day != null) {
-                if (store.update { it.toggle(event, day) }) refreshWidgets(context) { it.kind == WidgetKind.SCHEDULE }
+                if (store.update(id) { it.toggle(event, day) }) refreshWidgets(context) { it.kind == WidgetKind.SCHEDULE }
             } else {
                 val today = LocalDate.now()
                 val current = store.selection(id, today)
@@ -394,7 +394,7 @@ internal fun widgetViews(
         removeAllViews(R.id.clock_slot)
         show(R.id.clock_slot, withClock || withDate)
         if (withClock || withDate) {
-            addView(R.id.clock_slot, clockViews(context, style, withClock, withDate, timeSize, dateSize, gravity, settings.clock))
+            addView(R.id.clock_slot, clockViews(context, style, withClock, withDate, timeSize, dateSize, gravity, settings.clock, id))
         }
         removeAllViews(R.id.clock_weather_side)
         removeAllViews(R.id.clock_weather_below)
@@ -461,7 +461,9 @@ internal fun widgetViews(
         if (style.kind == WidgetKind.NOTE || (style.kind == WidgetKind.BOARD && style.note.isNotBlank() && freeHeight >= rowHeight)) {
             val lines = (freeHeight / rowHeight).coerceIn(1, if (style.kind == WidgetKind.BOARD) 2 else 10)
             val note = style.note.ifBlank { context.getString(R.string.widget_add_note) }
-            addView(R.id.body, line(context, note, style, gravity, lines))
+            val noteRow = line(context, note, style, gravity, lines)
+            if (id != null) noteRow.setOnClickPendingIntent(R.id.line, widgetShortcut(context, id, WidgetShortcut.NOTE))
+            addView(R.id.body, noteRow)
             freeHeight -= note.lines().size.coerceAtMost(lines) * rowHeight
         }
         if (isPlan && (style.kind == WidgetKind.PLAN || freeHeight >= rowHeight)) {
@@ -476,11 +478,35 @@ internal fun widgetViews(
                     setSpan(StrikethroughSpan(), 3, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 } else label
                 val row = line(context, styledLabel, style, gravity, 1)
-                if (id != null) row.setOnClickPendingIntent(R.id.line, eventToggle(context, id, item.id))
+                if (id != null) row.setOnClickPendingIntent(R.id.line, widgetShortcut(context, id, WidgetShortcut.PLAN))
                 addView(R.id.body, row)
             }
         }
-        if (id != null) setOnClickPendingIntent(R.id.widget_root, widgetEditorIntent(context, id))
+        place(context, R.id.photo_caption, style, WidgetPart.CAPTION, (8 * density).roundToInt(),
+            (4 * density).roundToInt(), margin = 9)
+        place(context, R.id.heading, style, WidgetPart.WEATHER)
+        place(context, R.id.clock_weather_side, style, WidgetPart.WEATHER, (7 * density).roundToInt(), batteryInset)
+        place(context, R.id.clock_weather_below, style, WidgetPart.WEATHER)
+        place(context, R.id.battery, style, WidgetPart.BATTERY, paddingTop = density.roundToInt())
+        place(context, R.id.month, style, WidgetPart.MONTH)
+        place(context, R.id.progress, style, WidgetPart.PROGRESS, paddingTop = (4 * density).roundToInt())
+        place(context, R.id.body, style, if (style.kind == WidgetKind.WEATHER) WidgetPart.WEATHER else WidgetPart.CONTENT)
+        if (id != null) {
+            val rootShortcut = when (style.kind) {
+                WidgetKind.WEATHER -> WidgetShortcut.WEATHER
+                WidgetKind.CALENDAR -> WidgetShortcut.CALENDAR
+                WidgetKind.NOTE -> WidgetShortcut.NOTE
+                WidgetKind.PLAN -> WidgetShortcut.PLAN
+                else -> null
+            }
+            setOnClickPendingIntent(R.id.widget_root, rootShortcut?.let { widgetShortcut(context, id, it) }
+                ?: widgetEditorIntent(context, id))
+            setOnClickPendingIntent(R.id.clock_weather_side, widgetShortcut(context, id, WidgetShortcut.WEATHER))
+            setOnClickPendingIntent(R.id.clock_weather_below, widgetShortcut(context, id, WidgetShortcut.WEATHER))
+            setOnClickPendingIntent(R.id.month, widgetShortcut(context, id, WidgetShortcut.CALENDAR))
+            setOnClickPendingIntent(R.id.battery, widgetShortcut(context, id, WidgetShortcut.BATTERY))
+            setOnClickPendingIntent(R.id.progress, widgetShortcut(context, id, WidgetShortcut.PLAN))
+        }
     }
 }
 
@@ -517,7 +543,7 @@ private fun clockSize(context: Context, style: WidgetStyle, use24h: Boolean, wid
 
 private fun clockViews(
     context: Context, style: WidgetStyle, clock: Boolean, date: Boolean, timeSize: Int, dateSize: Int,
-    gravity: Int, timeFormat: ClockFormat
+    gravity: Int, timeFormat: ClockFormat, widgetId: Int?
 ): RemoteViews {
     val layout = when (style.font) {
         WidgetFont.SYSTEM -> R.layout.widget_clock_system
@@ -528,6 +554,12 @@ private fun clockViews(
     }
     return RemoteViews(context.packageName, layout).apply {
         setInt(R.id.widget_clock_group, "setGravity", gravity)
+        place(context, R.id.clock, style, WidgetPart.TIME)
+        place(context, R.id.calendar, style, WidgetPart.DATE)
+        if (widgetId != null) {
+            setOnClickPendingIntent(R.id.clock, widgetShortcut(context, widgetId, WidgetShortcut.CLOCK))
+            setOnClickPendingIntent(R.id.calendar, widgetShortcut(context, widgetId, WidgetShortcut.CALENDAR))
+        }
         show(R.id.clock, clock)
         if (clock) {
             text(R.id.clock, null, style.ink, timeSize, gravity)

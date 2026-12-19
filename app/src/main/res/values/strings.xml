@@ -236,4 +236,10 @@
     <string name="schedule_next_page">Следующая страница событий</string>
     <string name="schedule_first_page">Первая страница событий</string>
     <string name="schedule_row_spacing">Интервал между строками</string>
+    <string name="numbered_schedule">Расписание %1$d</string>
+    <string name="move_left">Сдвинуть влево</string>
+    <string name="move_up">Сдвинуть вверх</string>
+    <string name="move_down">Сдвинуть вниз</string>
+    <string name="move_right">Сдвинуть вправо</string>
+    <string name="reset_position">Вернуть по умолчанию</string>
 </resources>

@@ -46,6 +46,13 @@ class MainActivity : ComponentActivity() {
         val settingsStore = SettingsStore(this)
         val recordStore = RecordStore(this)
         val externalId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val shortcut = WidgetShortcut.entries.find { it.name == intent.getStringExtra(EXTRA_WIDGET_SHORTCUT) }
+        val recordKind = when (shortcut) {
+            WidgetShortcut.NOTE -> WidgetKind.NOTE
+            WidgetShortcut.PLAN -> WidgetKind.PLAN
+            WidgetShortcut.SCHEDULE -> WidgetKind.SCHEDULE
+            else -> null
+        }
         val configuring = intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
         val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, externalId)
         if (configuring) setResult(RESULT_CANCELED, result)
@@ -56,6 +63,13 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
+        if (shortcut?.openSystemApp(this) == true) {
+            finish()
+            return
+        }
+        val linkedRecord = recordKind?.takeIf { it != WidgetKind.SCHEDULE }
+            ?.let { store.widget(externalId).recordId }?.let(recordStore::get)
+        val initialRecord = notificationRecord ?: linkedRecord
         setContent {
             val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                 revision++
@@ -63,16 +77,16 @@ class MainActivity : ComponentActivity() {
             }
             val scope = rememberCoroutineScope()
             var settings by remember { mutableStateOf(settingsStore.read()) }
-            var section by rememberSaveable { mutableStateOf(if (notificationRecord != null) StudioSection.RECORDS else StudioSection.CATALOG) }
+            var section by rememberSaveable { mutableStateOf(if (initialRecord != null || recordKind != null) StudioSection.RECORDS else StudioSection.CATALOG) }
             var showSettings by rememberSaveable { mutableStateOf(false) }
             var showSchedule by rememberSaveable { mutableStateOf(false) }
             var showCities by rememberSaveable { mutableStateOf(false) }
-            var editingId by rememberSaveable { mutableIntStateOf(externalId) }
+            var editingId by rememberSaveable { mutableIntStateOf(if (recordKind == null) externalId else AppWidgetManager.INVALID_APPWIDGET_ID) }
             var editorState by rememberSaveable {
-                mutableStateOf(format?.let { store.widget(externalId, store.draft(it)).serialize() })
+                mutableStateOf(format?.takeIf { recordKind == null }?.let { store.widget(externalId, store.draft(it)).serialize() })
             }
-            var recordId by rememberSaveable { mutableStateOf(notificationRecord?.id) }
-            var recordState by rememberSaveable { mutableStateOf(notificationRecord?.source?.serialize()) }
+            var recordId by rememberSaveable { mutableStateOf(initialRecord?.id) }
+            var recordState by rememberSaveable { mutableStateOf(initialRecord?.source?.serialize()) }
             var weatherRequest by remember { mutableIntStateOf(0) }
             var previewRevision by remember { mutableIntStateOf(0) }
             val presets = remember(revision) { store.presets() }
@@ -169,6 +183,7 @@ class MainActivity : ComponentActivity() {
                             initialScheduleDate = if (editing && style.kind == WidgetKind.SCHEDULE) {
                                 ScheduleStore(applicationContext).selection(editingId).date
                             } else LocalDate.now(),
+                            scheduleWidgetId = editingId.takeIf { editing },
                             startInScheduleDayPicker = externalId == editingId &&
                                 intent.getBooleanExtra(EXTRA_SCHEDULE_DAY_PICKER, false),
                             chooseCity = { showCities = true }, refreshWeather = { weatherRequest++ },
@@ -229,6 +244,8 @@ class MainActivity : ComponentActivity() {
                             saveRecord(record.copy(source = record.source.copy(tasks = listOf(PlanItem.create(plan, reminder)))))
                         },
                         reminderAccessRevision = revision,
+                        initialRecordsKind = recordKind ?: notificationRecord?.kind ?: WidgetKind.NOTE,
+                        initialScheduleWidget = externalId.takeIf { recordKind == WidgetKind.SCHEDULE },
                         onNew = { editorState = store.resolve(it).serialize() },
                         onOpenSchedule = { showSchedule = true },
                         onOpen = { id -> editingId = id; editorState = store.widget(id).serialize() },

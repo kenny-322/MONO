@@ -50,7 +50,7 @@ internal fun scheduleWidgetViews(
 ): RemoteViews {
     val store = ScheduleStore(context)
     val today = LocalDate.now()
-    val schedule = preview?.schedule ?: store.read()
+    val schedule = preview?.schedule ?: store.read(id)
     val selection = id?.let { store.selection(it, today) }
     val date = preview?.date ?: selection?.date ?: today
     val day = WeekDay.of(date)
@@ -169,8 +169,8 @@ internal fun scheduleWidgetViews(
             text(R.id.photo_caption, caption, style.ink, 10, Gravity.START, style.font)
         }
         if (id != null) {
-            setOnClickPendingIntent(R.id.widget_root, widgetEditorIntent(context, id))
-            setOnClickPendingIntent(R.id.schedule_date, widgetEditorIntent(context, id, showDayPicker = true))
+            setOnClickPendingIntent(R.id.widget_root, widgetShortcut(context, id, WidgetShortcut.SCHEDULE))
+            setOnClickPendingIntent(R.id.schedule_date, widgetShortcut(context, id, WidgetShortcut.SCHEDULE))
         }
     }
 }

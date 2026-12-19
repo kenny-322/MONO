@@ -229,4 +229,10 @@
     <string name="schedule_next_page">下一页日程</string>
     <string name="schedule_first_page">第一页日程</string>
     <string name="schedule_row_spacing">行间距</string>
+    <string name="numbered_schedule">日程 %1$d</string>
+    <string name="move_left">左移</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
+    <string name="move_right">右移</string>
+    <string name="reset_position">重置位置</string>
 </resources>

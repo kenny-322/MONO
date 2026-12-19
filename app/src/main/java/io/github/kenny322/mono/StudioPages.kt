@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -191,14 +192,20 @@ internal fun CityDialog(current: WeatherCity, close: () -> Unit, choose: (Weathe
 @Composable
 internal fun RecordsList(
     records: List<StudioRecord>, open: (StudioRecord) -> Unit, createNote: () -> Unit,
-    addPlan: (String, Long?) -> Unit, reminderAccessRevision: Int
+    addPlan: (String, Long?) -> Unit, reminderAccessRevision: Int,
+    initialKind: WidgetKind, scheduleWidgets: List<Int>, initialScheduleWidget: Int?
 ) {
-    var plans by rememberSaveable { mutableStateOf(false) }
-    val kind = if (plans) WidgetKind.PLAN else WidgetKind.NOTE
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(!plans, { plans = false }, { Text(stringResource(R.string.notes)) })
-        FilterChip(plans, { plans = true }, { Text(stringResource(R.string.plans)) })
+    var kind by rememberSaveable { mutableStateOf(initialKind) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(WidgetKind.NOTE, WidgetKind.PLAN, WidgetKind.SCHEDULE).forEach { option ->
+            FilterChip(kind == option, { kind = option }, { Text(stringResource(option.title)) })
+        }
     }
+    if (kind == WidgetKind.SCHEDULE) {
+        RecordedSchedule(scheduleWidgets, initialScheduleWidget)
+        return
+    }
+    val plans = kind == WidgetKind.PLAN
     if (plans) {
         NewPlanFields(reminderAccessRevision = reminderAccessRevision, add = addPlan)
     } else {

@@ -3,6 +3,28 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <queries>
+        <package android:name="com.miui.weather2" />
+        <package android:name="com.huawei.android.totemweather" />
+        <package android:name="com.hihonor.android.totemweather" />
+        <package android:name="com.sec.android.daemonapp" />
+        <package android:name="com.samsung.android.weather" />
+        <package android:name="com.coloros.weather2" />
+        <package android:name="com.oplus.weather" />
+        <package android:name="com.vivo.weather" />
+        <package android:name="com.google.android.apps.weather" />
+        <package android:name="com.motorola.timeweatherwidget" />
+        <package android:name="com.oneplus.weather" />
+        <package android:name="com.sonyericsson.android.weather" />
+        <package android:name="com.android.deskclock" />
+        <package android:name="com.sec.android.app.clockpackage" />
+        <package android:name="com.huawei.deskclock" />
+        <package android:name="com.hihonor.deskclock" />
+        <package android:name="com.coloros.alarmclock" />
+        <package android:name="com.oplus.clock" />
+        <package android:name="com.vivo.alarmclock" />
+        <package android:name="com.google.android.deskclock" />
+    </queries>
     <application
         android:icon="@drawable/ic_mono"
         android:supportsRtl="true"

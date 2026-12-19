@@ -229,4 +229,10 @@
     <string name="schedule_next_page">صفحة الأحداث التالية</string>
     <string name="schedule_first_page">صفحة الأحداث الأولى</string>
     <string name="schedule_row_spacing">التباعد بين الصفوف</string>
+    <string name="numbered_schedule">الجدول %1$d</string>
+    <string name="move_left">تحريك لليسار</string>
+    <string name="move_up">تحريك لأعلى</string>
+    <string name="move_down">تحريك لأسفل</string>
+    <string name="move_right">تحريك لليمين</string>
+    <string name="reset_position">إعادة ضبط الموضع</string>
 </resources>

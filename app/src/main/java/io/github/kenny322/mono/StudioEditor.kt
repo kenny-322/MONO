@@ -64,6 +64,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -86,6 +87,7 @@ internal fun StudioEditor(
     previewRevision: Int,
     records: List<StudioRecord>,
     initialScheduleDate: LocalDate,
+    scheduleWidgetId: Int?,
     startInScheduleDayPicker: Boolean,
     chooseCity: () -> Unit,
     refreshWeather: () -> Unit,
@@ -95,12 +97,13 @@ internal fun StudioEditor(
     apply: () -> Unit
 ) {
     val context = LocalContext.current
-    val schedule = if (style.kind == WidgetKind.SCHEDULE) rememberWeekSchedule() else null
+    val schedule = if (style.kind == WidgetKind.SCHEDULE) rememberWeekSchedule(scheduleWidgetId) else null
     var scheduleDay by rememberSaveable { mutableStateOf(initialScheduleDate.toString()) }
     val scheduleDate = parseScheduleDate(scheduleDay) ?: LocalDate.now()
     val schedulePreview = schedule?.let { SchedulePreview(it, scheduleDate) }
     val currentStyle by rememberUpdatedState(style)
     val currentChange by rememberUpdatedState(change)
+    var selectedPart by rememberSaveable { mutableStateOf<WidgetPart?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var previewSize by rememberSaveable { mutableStateOf(style.format) }
     var light by rememberSaveable { mutableStateOf(settings.light) }
@@ -108,6 +111,13 @@ internal fun StudioEditor(
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
     val advancedAnchor = remember { BringIntoViewRequester() }
+    val placementAnchor = remember { BringIntoViewRequester() }
+    LaunchedEffect(selectedPart) {
+        if (selectedPart != null) {
+            androidx.compose.runtime.withFrameNanos { }
+            placementAnchor.bringIntoView()
+        }
+    }
 
     fun importPhotos(uris: List<Uri>, replaceMain: Boolean) {
         if (uris.isEmpty() || importing) return
@@ -192,7 +202,8 @@ internal fun StudioEditor(
                             Text(stringResource(R.string.pick_photo), color = if (light) Color(0xFF22232A) else Color(0xFFEDEDF0))
                         }
                     } else {
-                        LivePreview(style, width, previewSize.height, scale, settings, previewRevision, schedulePreview)
+                        LivePreview(style, width, previewSize.height, scale, settings, previewRevision, schedulePreview,
+                            selectedPart) { selectedPart = it }
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
@@ -204,6 +215,13 @@ internal fun StudioEditor(
                     Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll).padding(horizontal = 18.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    selectedPart?.let { part ->
+                        PlacementControls(part, { dx, dy ->
+                            val old = style.placement[part] ?: WidgetOffset()
+                            change(style.copy(placement = style.placement + (part to old.move(dx, dy))))
+                        }, reset = { change(style.copy(placement = style.placement - part)) },
+                            close = { selectedPart = null }, modifier = Modifier.bringIntoViewRequester(placementAnchor))
+                    }
                     ChoiceRow(WidgetSize.entries, previewSize, { stringResource(it.title) }) {
                         previewSize = it
                         if (!editing) change(style.copy(format = it))
@@ -213,7 +231,7 @@ internal fun StudioEditor(
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (schedule != null) {
-                        ScheduleFields(schedule, scheduleDate, { scheduleDay = it.toString() }, startInScheduleDayPicker)
+                        ScheduleFields(schedule, scheduleDate, { scheduleDay = it.toString() }, startInScheduleDayPicker, scheduleWidgetId)
                     } else {
                         QuickContent(style, records, change)
                     }
@@ -254,7 +272,7 @@ private fun previewBackdrop(light: Boolean) = Brush.linearGradient(
 @Composable
 private fun LivePreview(
     style: WidgetStyle, width: Int, height: Int, scale: Float, settings: StudioSettings, revision: Int,
-    schedulePreview: SchedulePreview?
+    schedulePreview: SchedulePreview?, selectedPart: WidgetPart?, choosePart: (WidgetPart) -> Unit
 ) {
     val context = LocalContext.current
     val result by produceState<RemoteViews?>(null, style, width, height, settings, revision, schedulePreview) {
@@ -266,15 +284,19 @@ private fun LivePreview(
     val widthPx = with(density) { width.dp.roundToPx() }
     val heightPx = with(density) { height.dp.roundToPx() }
     AndroidView(
-        factory = { FrameLayout(it) },
+        factory = { PlacementPreview(it) },
         modifier = Modifier.width((width * scale).dp).height((height * scale).dp),
         update = { host ->
+            host.selected = selectedPart
+            host.choose = choosePart
+            host.weatherOnly = style.kind == WidgetKind.WEATHER
             val views = result
             if (views != null && host.tag !== views) {
                 val widget = views.apply(context, host)
                 host.removeAllViews()
                 host.addView(widget, FrameLayout.LayoutParams(widthPx, heightPx))
                 host.tag = views
+                host.bindParts()
             }
             host.getChildAt(0)?.apply {
                 pivotX = 0f
@@ -282,8 +304,38 @@ private fun LivePreview(
                 scaleX = scale
                 scaleY = scale
             }
+            host.invalidate()
         }
     )
+}
+
+@Composable
+private fun PlacementControls(
+    part: WidgetPart, move: (Int, Int) -> Unit, reset: () -> Unit, close: () -> Unit, modifier: Modifier
+) {
+    GlassPanel(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(part.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = close) { Text(stringResource(R.string.done)) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            PlacementArrow("←", R.string.move_left) { move(-2, 0) }
+            PlacementArrow("↑", R.string.move_up) { move(0, -2) }
+            PlacementArrow("↓", R.string.move_down) { move(0, 2) }
+            PlacementArrow("→", R.string.move_right) { move(2, 0) }
+        }
+        TextButton(onClick = reset) { Text(stringResource(R.string.reset_position)) }
+    }
+}
+
+@Composable
+private fun PlacementArrow(symbol: String, description: Int, move: () -> Unit) {
+    val label = stringResource(description)
+    androidx.compose.material3.IconButton(onClick = move, modifier = Modifier.semantics {
+        contentDescription = label
+    }) {
+        Text(symbol, style = MaterialTheme.typography.titleLarge)
+    }
 }
 
 @Composable
